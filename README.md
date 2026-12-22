@@ -69,6 +69,7 @@ Hal yang tidak diatur jelas, dipilih yang tidak merugikan pekerja.
 
 - Kalau minggu itu ada minimal satu isian di tabel, tabel berlaku seminggu. Kosong berarti libur.
 - Memilih sel di minggu yang masih memakai pola menyalin hari kerja lain dari pola ke tabel.
+- Seluruh minggu boleh dibuat libur. Tabelnya tetap berlaku, pola tidak kembali sendiri.
 - Isian di tabel lebih banyak dari pola (6 atau 5 hari): kelebihannya dihitung **hari istirahat**. Yang dipilih dulu hari libur mingguan pola, lalu yang paling akhir.
 - Satu orang satu shift per hari. Shift dihitung seluruhnya di tanggal mulainya, termasuk bila melewati libur resmi.
 - Jam pola di hari terpendek pulang lebih awal (mulai + jam hari terpendek).

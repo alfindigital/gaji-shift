@@ -77,7 +77,7 @@ export function dialog(title, content, tombol = [], batal = 'Batal') {
       pesan.hidden = true;
       kerja.hidden = false;
       try {
-        await gambarDulu();
+        if (!fn.langsung) await gambarDulu();
         if (await fn() !== false) dlg.close();
       } catch (err) {
         pesan.textContent = err.message;

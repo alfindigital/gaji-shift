@@ -8,10 +8,12 @@ import { sisaDiSlip } from './hitung.js';
 
 export function dialogSalin(judulNya, isi) {
   const area = h('textarea', { id: 'salin-area', rows: '12', readonly: true, value: samar(isi), 'aria-label': judulNya });
-  dialog(judulNya, h('div', {}, area), [['Salin', async () => {
+  const salin = async () => {
     try { await navigator.clipboard.writeText(isi); } catch { area.value = isi; area.select(); throw new Error('Browser menolak menyalin. Teksnya sudah dipilih, salin manual.'); }
     hooks.kabar('Teks disalin.');
-  }]], 'Tutup');
+  };
+  salin.langsung = true; // Safari hanya mengizinkan menyalin tepat saat tombol ditekan
+  dialog(judulNya, h('div', {}, area), [['Salin', salin]], 'Tutup');
 }
 
 const hadirRingkas = (snap) => {

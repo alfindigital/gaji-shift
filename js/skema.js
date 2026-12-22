@@ -43,7 +43,7 @@ const BENTUK = {
     && polaSah(e.pola)
     && daftar(e.wages, upahSah, 200) && e.wages.length > 0 && e.wages.every((w, i) => !i || w.from > e.wages[i - 1].from)
     && daftar(e.percents, persenSah, 10) && typeof e.arch === 'boolean',
-  shift: (s) => id(s.id) && s.id !== 'P' && bil(s.v, 1, 1e9) && str(s.name, 30, 1) && str(s.code, 3, 1) && bil(s.color, 0, 5)
+  shift: (s) => id(s.id) && s.id !== 'P' && s.id !== 'L' && bil(s.v, 1, 1e9) && str(s.name, 30, 1) && str(s.code, 3, 1) && bil(s.color, 0, 5)
     && jamSah(s.start) && jamSah(s.end) && s.start !== s.end && bil(s.brk, 0, 720) && s.brk < panjang(s.start, s.end)
     && bil(s.min, 0, 100) && typeof s.arch === 'boolean',
   sched: (c) => id(c.emp) && hariSah(c.day) && c.id === `${c.emp}|${c.day}` && str(c.shift, 60, 1),
@@ -70,7 +70,7 @@ const BENTUK = {
 function snapSah(s) {
   return obj(s) && str(s.name, 40, 1) && str(s.role, 40) && pilih(s.pay, CARA_UPAH) && pilih(s.status, STATUS_KERJA)
     && Array.isArray(s.cycle) && s.cycle.length === 2 && s.cycle.every(hariSah)
-    && daftar(s.days, (d) => obj(d) && hariSah(d.day) && str(d.st, 10) && str(d.in, 5) && str(d.out, 5) && bil(d.work, 0, 1440) && bil(d.ot, 0, 1440) && str(d.kind, 12) && bil(d.normal, 0, 480) && bil(d.minggu, 0, 480) && typeof d.jadwal === 'boolean', 31)
+    && daftar(s.days, (d) => obj(d) && hariSah(d.day) && str(d.st, 10) && str(d.in, 5) && str(d.out, 5) && bil(d.work, 0, 1440) && bil(d.ot, 0, 1440) && str(d.kind, 12) && bil(d.normal, 0, 480) && bil(d.minggu, 0, 480) && typeof d.jadwal === 'boolean' && typeof d.ekstra === 'boolean', 31)
     && daftar(s.upah, (x) => obj(x) && str(x.label, 120, 1) && str(x.detail, 300) && besar(x.amount), 300)
     && daftar(s.lembur, (x) => obj(x) && hariSah(x.day) && bil(x.min, 1, 1440) && str(x.pengali, 200) && str(x.dasar, 100) && besar(x.amount), 31)
     && daftar(s.cuts, (x) => obj(x) && str(x.kind, 10, 1) && str(x.label, 120, 1) && str(x.detail, 300) && besar(x.amount), 700)
@@ -97,7 +97,7 @@ export function lepaskanYatim(data) {
   const out = [];
   for (const store of ['sched', 'att', 'kasbon', 'draft']) {
     for (const [k, row] of data[store]) {
-      if (!data.emp.has(row.emp) || (store === 'sched' && row.shift !== 'P' && !data.shift.has(row.shift))) {
+      if (!data.emp.has(row.emp) || (store === 'sched' && row.shift !== 'P' && row.shift !== 'L' && !data.shift.has(row.shift))) {
         data[store].delete(k);
         out.push({ store, row });
       }

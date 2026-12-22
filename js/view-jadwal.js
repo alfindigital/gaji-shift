@@ -55,7 +55,6 @@ function dialogSel(s, emp, day) {
       opsi.map((x) => pil(`${x.code} ${x.name} ${x.start}-${x.end}`, x.id, `shift-${x.color}`, cell?.shift === x.id)),
       pil(`Jam pola ${emp.pola.in}-${emp.pola.out}`, 'P', '', cell?.shift === 'P'),
       pil('Libur', '', '', !plan.dijadwalkan)),
-    hint('Kalau seluruh minggu dibuat libur, tabel dianggap kosong dan pola yang berlaku lagi.'),
     opsi.length ? null : note('Belum ada jenis shift. Buat di "Jenis shift".')), [], 'Tutup');
 }
 

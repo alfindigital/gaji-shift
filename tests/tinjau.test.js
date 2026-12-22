@@ -301,3 +301,114 @@ test('THR: akhir bulan, 29 Februari, dan harian lepas dengan data bolong', async
   assert.equal(x.amount, Math.round(((jan + 1000000) * 3) / 36));
   assert.equal(POLA6.days, 6);
 });
+
+// ---------- temuan putaran 2 ----------
+test('A. memilih Libur selalu berlaku, juga kalau tidak ada hari kerja lain yang terbuka di minggu itu', async () => {
+  const { repo } = await siapkan('2027-04-02');
+  const e = await orang(repo, { base: 2600000, start: '2027-04-03' });
+  await repo.setJadwal(e.id, '2027-04-03', '');
+  let s = await repo.muat();
+  assert.equal(H.rencana(s, e, '2027-04-03').dijadwalkan, false);
+  await repo.setJadwal(e.id, '2027-04-03', 'P');
+  s = await repo.muat();
+  assert.equal(H.rencana(s, e, '2027-04-03').dijadwalkan, true);
+  assert.equal(s.sched.size, 1);
+
+  const b = await siapkan('2027-04-30');
+  const f = await orang(b.repo, { base: 2600000 });
+  await isiPenuh(b.repo, f, '2027-04-01', '2027-04-29');
+  await hadir(b.repo, f, '2027-04-30', '08:00', '16:00');
+  await tutup(b.repo, f, '2027-04-10', { lompatOk: true });
+  await b.repo.setJadwal(f.id, '2027-05-01', '');
+  s = await b.repo.muat();
+  assert.equal(H.rencana(s, f, '2027-05-01').dijadwalkan, false);
+  assert.equal(H.rencana(s, f, '2027-04-30').dijadwalkan, true);
+});
+
+test('A2. seminggu penuh dibuat libur satu per satu tidak kembali ke pola, dan ikut tersalin serta tercadangkan', async () => {
+  const { repo } = await siapkan('2027-04-30');
+  const e = await orang(repo, { base: 2600000 });
+  for (let i = 0; i < 7; i += 1) await repo.setJadwal(e.id, geser('2027-05-03', i), '');
+  const kerja = (s, mulai) => Array.from({ length: 7 }, (_, i) => H.rencana(s, e, geser(mulai, i)).dijadwalkan).filter(Boolean).length;
+  assert.equal(kerja(await repo.muat(), '2027-05-03'), 0);
+  await repo.salinMinggu('2027-05-10');
+  assert.equal(kerja(await repo.muat(), '2027-05-10'), 0);
+  const file = JSON.parse(JSON.stringify(await repo.cadangan()));
+  await repo.pulihkan(file);
+  const s = await repo.muat();
+  assert.equal(s.rusak.length, 0);
+  assert.equal(kerja(s, '2027-05-10'), 0);
+  await repo.setJadwal(e.id, '2027-05-05', 'P');
+  assert.equal(kerja(await repo.muat(), '2027-05-03'), 1);
+});
+
+test('A3. salin minggu yang hari terbukanya libur semua, dan sebulan tanpa hari kerja menahan gaji bulanan', async () => {
+  const { repo } = await siapkan('2027-04-30');
+  const e = await orang(repo, { base: 2600000 });
+  await repo.setJadwal(e.id, '2027-04-24', ''); // Sabtu minggu lalu libur
+  await isiPenuh(repo, e, '2027-04-01', '2027-04-29');
+  await hadir(repo, e, '2027-04-30', '08:00', '16:00');
+  await tutup(repo, e, '2027-04-10', { lompatOk: true });
+  await repo.salinMinggu('2027-04-26');
+  assert.equal(H.rencana(await repo.muat(), e, '2027-05-01').dijadwalkan, false);
+
+  const b = await siapkan('2027-06-30');
+  const f = await orang(b.repo, { base: 2600000 });
+  for (let d = '2027-05-31'; d <= '2027-07-04'; d = geser(d, 1)) await b.repo.setJadwal(f.id, d, '');
+  const h = await gaji(b.repo, f, '2027-06-10');
+  assert.ok(h.tahan.some((x) => /Tidak ada satu pun hari kerja/.test(x)));
+});
+
+test('B. hari ke-7 yang dikerjakan tetap tampil dijadwalkan sesudah periode ditutup', async () => {
+  const { repo } = await siapkan('2027-04-30');
+  await repo.simpanShift(PAGI);
+  const e = await orang(repo, { base: 2600000 });
+  for (let i = 0; i < 7; i += 1) await repo.setJadwal(e.id, geser('2027-04-05', i), 'sp');
+  await isiPenuh(repo, e, '2027-04-01', '2027-04-29');
+  await hadir(repo, e, '2027-04-30', '08:00', '16:00');
+  for (let i = 0; i < 7; i += 1) {
+    const d = geser('2027-04-05', i);
+    if (H.infoHari(await repo.muat(), e, d).putus) await putus(repo, e, d);
+  }
+  const lihat = async () => { const p = H.rencana(await repo.muat(), e, '2027-04-11'); return [p.dijadwalkan, p.ekstra, p.kind, p.terencana, p.shift?.name]; };
+  const sebelum = await lihat();
+  assert.deepEqual(sebelum, [true, true, 'istirahat', false, 'Pagi']);
+  await tutup(repo, e, '2027-04-10', { lompatOk: true });
+  assert.deepEqual(await lihat(), sebelum);
+});
+
+test('C. bonus karyawan yang berhenti tetap di periode terakhir kerjanya sesudah batas periode diganti', async () => {
+  for (const duluan of [true, false]) {
+    const { repo } = await siapkan('2027-05-31');
+    const berhenti = { end: '2027-04-05', endWhy: 'sendiri' };
+    let e = await orang(repo, { base: 2600000, ...(duluan ? berhenti : {}) });
+    await isiPenuh(repo, e, '2027-03-01', '2027-04-05');
+    await repo.tambahBaris(e.id, '2027-04-01', { id: 'b', type: 'bonus', name: 'Uang pisah', amount: 500000 });
+    if (!duluan) await repo.simpanKaryawan({ ...(await karyawan(repo, e)), ...berhenti });
+    await repo.simpanKaryawan({ ...(await karyawan(repo, e)), anchor: 10 });
+    e = await karyawan(repo, e);
+    const akhir = await gaji(repo, e, '2027-04-02');
+    assert.equal(akhir.upah.filter((x) => x.type === 'bonus').length, 1);
+    assert.equal((await gaji(repo, e, '2027-04-20')).upah.filter((x) => x.type === 'bonus').length, 0);
+  }
+});
+
+test('C2. masa kerja yang diubah tidak boleh menjatuhkan bonus ke periode tertutup', async () => {
+  const { repo } = await siapkan('2027-05-31');
+  const e = await orang(repo, { base: 2600000 });
+  await isiPenuh(repo, e, '2027-04-01', '2027-04-30');
+  await tutup(repo, e, '2027-04-10', { lompatOk: true });
+  await repo.tambahBaris(e.id, '2027-05-01', { id: 'b', type: 'bonus', name: 'Mei', amount: 500000 });
+  const f = { ...(await karyawan(repo, e)), end: '2027-04-30', endWhy: 'sendiri' };
+  await assert.rejects(repo.simpanKaryawan(f), /belum masuk gaji mana pun/);
+  await repo.hapusBaris(e.id, '2027-05-01', 'b');
+  await repo.simpanKaryawan({ ...f, v: (await karyawan(repo, e)).v });
+});
+
+test('D. bonus dari layar yang batas periodenya sudah diganti ditolak', async () => {
+  const { repo } = await siapkan('2027-04-30');
+  const e = await orang(repo, { base: 2600000 });
+  await repo.simpanKaryawan({ ...(await karyawan(repo, e)), anchor: 2 });
+  await assert.rejects(repo.tambahBaris(e.id, '2027-04-01', { id: 'b', type: 'bonus', name: 'April', amount: 500000 }), /Batas periode ini sudah berubah/);
+  assert.equal((await repo.muat()).draft.size, 0);
+});

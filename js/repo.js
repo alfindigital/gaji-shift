@@ -5,7 +5,7 @@ import { hariDari, jamDari, hariSah, jamSah, geser, panjang, menit, tulisHari, r
 import { uangSah, rupiah, MAKS } from './uang.js';
 import { rapikan } from './teks.js';
 import {
-  kunciHari, petaLibur, LIBUR_KOSONG, rencana, infoHari, hitungGaji, bekukan, periodeMemuat, periodeKaryawan, sisaKasbon,
+  LIBUR, hariDraf, kunciHari, petaLibur, LIBUR_KOSONG, rencana, infoHari, hitungGaji, bekukan, periodeMemuat, periodeKaryawan, sisaKasbon,
   bekerjaPada, masukBesoknya, rentangPeriode, hariTerlompat, JENIS_POTONGAN, PERLU_SETUJU,
 } from './hitung.js';
 import { hitungThr, thrLain } from './thr.js';
@@ -177,6 +177,14 @@ export function createRepo({ db, now = Date.now, newId = idBaru, onChange = () =
         }
       }
     }
+    // Bonus atau potongan yang belum digaji tidak boleh jatuh ke periode yang sudah ditutup.
+    const d = lama && s.draft.get(emp.id);
+    if (d) {
+      for (const x of [...d.extra, ...d.cuts]) {
+        const pindah = hariDraf(emp, x.day);
+        if (pindah !== hariDraf(lama, x.day) && periodeMemuat(s, emp.id, pindah)) tolak(`"${x.name}" belum masuk gaji mana pun, dan dengan masa kerja yang baru tidak ada lagi periode untuknya. Hapus dulu barisnya, atau buka lagi periode ${tulisHari(pindah)}.`);
+      }
+    }
     for (const a of s.att.values()) {
       if (a.emp === emp.id && !bekerjaPada(emp, a.day) && !periodeMemuat(s, emp.id, a.day)) tolak(`Ada catatan hadir tanggal ${tulisHari(a.day)} di luar masa kerja yang baru. Catatan itu akan hilang dari gaji. Hapus dulu catatannya kalau memang salah.`);
     }
@@ -187,7 +195,7 @@ export function createRepo({ db, now = Date.now, newId = idBaru, onChange = () =
   async function taruhSel(w, s, emp, day, value) {
     const k = kunciHari(emp.id, day);
     if (!value) { if (s.sched.has(k)) await w.del('sched', k); return; }
-    if (value !== 'P') {
+    if (value !== 'P' && value !== LIBUR) {
       const sh = s.shift.get(value) || tolak('Shift ini sudah tidak ada. Pilih lagi.');
       if (sh.arch && s.sched.get(k)?.shift !== value) tolak(`Shift ${sh.name} sudah diarsipkan.`);
     }
@@ -195,6 +203,7 @@ export function createRepo({ db, now = Date.now, newId = idBaru, onChange = () =
   }
 
   // ---------- gaji ----------
+  const BATAS_BERUBAH = 'Batas periode ini sudah berubah. Buka lagi dari daftar gaji.';
   // Baris tambahan disimpan per karyawan; acuannya tengah periode tempat ia dibuat.
   async function ubahDraft(empId, from, fn) {
     return tulis(async (w, s) => {
@@ -202,9 +211,10 @@ export function createRepo({ db, now = Date.now, newId = idBaru, onChange = () =
       tanggal(from, 'Awal periode');
       terkunci(s, emp, from);
       const range = rentangPeriode(s, emp, from);
+      if (range.from !== from) tolak(BATAS_BERUBAH);
       const d = s.draft.has(emp.id) ? structuredClone(s.draft.get(emp.id)) : { id: emp.id, v: 0, emp: emp.id, extra: [], cuts: [], kasbon: [] };
-      const di = (x) => x.day >= range.from && x.day <= range.to;
-      const day = geser(range.from, Math.floor(selisih(range.from, range.to) / 2));
+      const di = (x) => { const y = hariDraf(emp, x.day); return y >= range.from && y <= range.to; };
+      const day = hariDraf(emp, geser(range.from, Math.floor(selisih(range.from, range.to) / 2)));
       if (fn(d, s, { day, di }) === false) return { tetap: true };
       d.v += 1;
       await w.put('draft', d);
@@ -213,7 +223,7 @@ export function createRepo({ db, now = Date.now, newId = idBaru, onChange = () =
   }
   const hitung = (s, emp, from) => {
     const range = rentangPeriode(s, emp, from);
-    if (range.from !== from) tolak('Batas periode ini sudah berubah. Buka lagi dari daftar gaji.');
+    if (range.from !== from) tolak(BATAS_BERUBAH);
     return hitungGaji(s, emp, range, hariIni());
   };
 
@@ -278,19 +288,17 @@ export function createRepo({ db, now = Date.now, newId = idBaru, onChange = () =
       const awal = senin(day);
       const minggu = Array.from({ length: 7 }, (_, i) => geser(awal, i));
       const adaTabel = minggu.some((d) => s.sched.has(kunciHari(emp.id, d)));
-      if (!nilai && !adaTabel) {
-        // Minggu masih mengikuti pola: salin hari kerja pola ke tabel supaya hanya hari ini yang jadi libur.
+      // Hari lain yang tetap punya isian sesudah ini. Tanpa satu pun, tabelnya kosong dan pola berlaku lagi.
+      let sisa = minggu.filter((d) => d !== day && s.sched.has(kunciHari(emp.id, d))).length;
+      if (!adaTabel) {
+        // Minggu masih mengikuti pola: salin hari kerja pola ke tabel supaya hanya hari ini yang berubah.
         for (const d of minggu) {
-          if (d !== day && !emp.pola.off.includes(hariMinggu(d)) && bekerjaPada(emp, d) && !periodeMemuat(s, emp.id, d)) await taruhSel(w, s, emp, d, 'P');
-        }
-        return {};
-      }
-      if (nilai && !adaTabel) {
-        for (const d of minggu) {
-          if (d !== day && !emp.pola.off.includes(hariMinggu(d)) && bekerjaPada(emp, d) && !periodeMemuat(s, emp.id, d)) await taruhSel(w, s, emp, d, 'P');
+          if (d === day || emp.pola.off.includes(hariMinggu(d)) || !bekerjaPada(emp, d) || periodeMemuat(s, emp.id, d)) continue;
+          await taruhSel(w, s, emp, d, 'P');
+          sisa += 1;
         }
       }
-      await taruhSel(w, s, emp, day, nilai);
+      await taruhSel(w, s, emp, day, nilai || (sisa ? '' : LIBUR));
       return {};
     }),
     salinMinggu: (mingguIni) => tulis(async (w, s) => {
@@ -300,16 +308,20 @@ export function createRepo({ db, now = Date.now, newId = idBaru, onChange = () =
         if (emp.arch) continue;
         const asal = Array.from({ length: 7 }, (_, i) => s.sched.get(kunciHari(emp.id, geser(tujuan, i - 7))));
         if (!asal.some(Boolean)) continue;
+        let isi = 0;
+        let terbuka = '';
         for (let i = 0; i < 7; i += 1) {
           const d = geser(tujuan, i);
           if (!bekerjaPada(emp, d) || periodeMemuat(s, emp.id, d)) continue;
           let v = asal[i]?.shift || '';
           if (v && v !== 'P' && s.shift.get(v)?.arch) v = 'P';
           const k = kunciHari(emp.id, d);
-          if (v) await w.put('sched', { id: k, emp: emp.id, day: d, shift: v });
-          else if (s.sched.has(k)) await w.del('sched', k);
+          terbuka ||= d;
+          if (v) { await w.put('sched', { id: k, emp: emp.id, day: d, shift: v }); isi += 1; } else if (s.sched.has(k)) await w.del('sched', k);
           n += 1;
         }
+        // Semua hari yang masih terbuka libur: tandai, supaya pola tidak berlaku lagi.
+        if (terbuka && !isi && !Array.from({ length: 7 }, (_, i) => geser(tujuan, i)).some((d) => periodeMemuat(s, emp.id, d) && s.sched.has(kunciHari(emp.id, d)))) await taruhSel(w, s, emp, terbuka, LIBUR);
       }
       if (!n) tolak('Minggu lalu belum ada isinya di tabel.');
       return { hasil: n };

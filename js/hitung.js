@@ -57,6 +57,9 @@ export function jamPola(pola, day) {
   const akhir = (menit(pola.in) + pola.shortH * 60 + brk) % 1440;
   return { start: pola.in, end: `${String(Math.floor(akhir / 60)).padStart(2, '0')}:${String(akhir % 60).padStart(2, '0')}`, brk };
 }
+// Isi tabel jadwal selain id shift: 'P' = jam pola, 'L' = libur (dipakai kalau seluruh hari terbuka minggu itu libur,
+// supaya tabelnya tidak dianggap kosong lalu pola berlaku lagi).
+export const LIBUR = 'L';
 // data: { sched: Map(emp|day), shifts: Map, libur: Map }
 export function rencana(data, emp, day) {
   const pola = emp.pola;
@@ -71,18 +74,18 @@ export function rencana(data, emp, day) {
   const bisaGeser = [];
   minggu.forEach((d, i) => {
     const diluar = !beku[i] && !bekerjaPada(emp, d);
-    const masuk = beku[i] ? beku[i].jadwal : diluar || !tabel ? menurutPola(d) : data.sched.has(kunciHari(emp.id, d));
+    const masuk = beku[i] ? beku[i].jadwal && !beku[i].ekstra : diluar || !tabel ? menurutPola(d) : (data.sched.get(kunciHari(emp.id, d))?.shift ?? LIBUR) !== LIBUR;
     if (!masuk) return;
     sel.push(d);
     if (!beku[i] && !diluar) bisaGeser.push(d);
   });
   const ke = minggu.indexOf(day);
   const cell = data.sched.get(kunciHari(emp.id, day));
-  const dijadwalkan = sel.includes(day);
+  const dijadwalkan = beku[ke] ? beku[ke].jadwal : sel.includes(day);
   // Lebih banyak hari kerja daripada pola (6 atau 5): kelebihannya dihitung sebagai hari istirahat.
   // Yang dipilih lebih dulu: hari libur mingguan pola, lalu yang paling akhir di minggu itu.
-  let ekstra = false;
-  if (sel.length > pola.days) {
+  let ekstra = !!beku[ke]?.ekstra;
+  if (!beku[ke] && sel.length > pola.days) {
     const nilai = (d) => (pola.off.includes(hariMinggu(d)) ? 10 : 0) + hariMinggu(d);
     ekstra = [...bisaGeser].sort((a, b) => nilai(b) - nilai(a)).slice(0, sel.length - pola.days).includes(day);
   }
@@ -363,6 +366,7 @@ export function hitungGaji(data, emp, range, hariIni) {
   if (bulananan) {
     let P = 0;
     for (const day of rentang(cycle[0], cycle[1])) if (rencana(data, emp, day).terencana) P += 1;
+    if (!P) tahan.push('Tidak ada satu pun hari kerja di jadwal periode ini, jadi upah bulanan tidak bisa dihitung. Periksa jadwalnya.');
     const terencana = hari.filter((h) => h.plan.terencana);
     const porsi = (k) => porsiBulanan(terencana.map((h) => ({ v: upahPada(emp, h.day)[k], bayar: dibayar(h) })), P);
     const det = `${terencana.length - tidakDibayar} dari ${P} hari kerja dibayar${tidakDibayar ? `, ${tidakDibayar} tidak dibayar` : ''}`;
@@ -474,9 +478,12 @@ export function hitungGaji(data, emp, range, hariIni) {
 
 // Salinan lengkap yang dibekukan saat periode ditutup.
 // Baris tambahan yang tanggal acuannya jatuh di periode itu. kasbon: { idKasbon: potongan paling kecil yang diminta }.
+// Acuan di luar masa kerja ditarik ke hari kerja terdekat, supaya tidak jatuh di periode yang tidak bisa ditutup.
+export const hariDraf = (emp, day) => (day < emp.start ? emp.start : emp.end && day > emp.end ? emp.end : day);
 export function drafUntuk(data, empId, from, to) {
   const d = data.drafts.get(empId);
-  const pas = (x) => x.day >= from && x.day <= to;
+  const emp = data.emps.get(empId);
+  const pas = (x) => { const day = hariDraf(emp, x.day); return day >= from && day <= to; };
   const kasbon = {};
   for (const x of d?.kasbon.filter(pas) || []) kasbon[x.id] = Math.min(x.amount, kasbon[x.id] ?? x.amount);
   return { extra: d?.extra.filter(pas) || [], cuts: d?.cuts.filter(pas) || [], kasbon };
@@ -485,7 +492,7 @@ export function bekukan(data, emp, h) {
   return {
     name: emp.name, role: emp.role, pay: emp.pay, status: emp.status, cycle: h.cycle,
     days: h.hari.map((x) => ({
-      day: x.day, st: x.att?.st || '', in: x.att?.in || '', out: x.att?.out || '', work: x.work, ot: x.ot, kind: x.plan.kind, normal: x.plan.normal, minggu: x.minggu, jadwal: x.plan.dijadwalkan && !x.plan.ekstra,
+      day: x.day, st: x.att?.st || '', in: x.att?.in || '', out: x.att?.out || '', work: x.work, ot: x.ot, kind: x.plan.kind, normal: x.plan.normal, minggu: x.minggu, jadwal: x.plan.dijadwalkan, ekstra: x.plan.ekstra,
     })),
     upah: h.upah.map(({ label, detail, amount, type }) => ({ label, detail, amount, ...(type ? { type } : {}) })),
     lembur: h.lembur, cuts: h.cuts.map(({ kind, label, detail, amount, kasbon }) => ({ kind, label, detail, amount, ...(kasbon ? { kasbon } : {}) })),
