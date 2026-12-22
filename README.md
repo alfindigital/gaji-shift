@@ -2,7 +2,7 @@
 
 Jadwal shift, catatan hadir, lembur, kasbon, gaji, slip, dan THR untuk usaha kecil (sampai 100 karyawan). Dipegang satu orang di satu perangkat. Tanpa server, tanpa akun, tanpa scan wajah, tanpa GPS.
 
-**Coba langsung:** DEMO_URL
+**Coba langsung:** https://gaji-shift.pages.dev
 
 Ini alat bantu hitung, bukan nasihat hukum atau pajak.
 
