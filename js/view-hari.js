@@ -23,8 +23,9 @@ export function dialogHadir(s, emp, day) {
   if (draf(kunci)?.v !== v) buangDraf(kunci);
   const d = draf(kunci, () => ({
     v, st: att?.st || (day > app.repo.hariIni() ? 'cuti' : plan.dijadwalkan && plan.resmi ? 'libur' : 'hadir'),
-    in: att?.in || (day < app.repo.hariIni() && plan.dijadwalkan ? plan.start : ''), out: att?.out || (day < app.repo.hariIni() && plan.dijadwalkan ? plan.end : ''),
-    brk: String(att ? att.brk : plan.brk),
+    // Catatan yang sudah ada tampil apa adanya, supaya Simpan tanpa mengubah tidak mengisi jam pulang.
+    in: att?.in || (!att && day < app.repo.hariIni() && plan.dijadwalkan ? plan.start : ''), out: att ? att.out : day < app.repo.hariIni() && plan.dijadwalkan ? plan.end : '',
+    brk: String(att?.out ? att.brk : plan.brk),
   }));
   const jamKotak = h('div', { class: 'baris-isian' },
     field('Jam masuk', waktu('h-in', d, 'in', 'time')),
@@ -69,6 +70,7 @@ export function dialogLembur(s, emp, day) {
     field(`Menit lembur yang disetujui (usulan ${usul})`, teks('l-min', d, 'min', { inputmode: 'numeric' }), `Boleh 0. Pengali: ${keteranganKali(plan.kind, emp.pola.days)}.`),
     usul > 240 && plan.kind === 'kerja' ? peringatan('Lewat batas 4 jam sehari. Tetap dibayar kalau disetujui.') : null,
     hint(plan.kind === 'kerja' ? 'Menit di atas jam normal yang tidak disetujui tidak dibayar.' : 'Menit yang tidak disetujui di hari istirahat atau libur TIDAK dibayar sebagai lembur.'),
+    att.out < att.in ? hint('Shift ini dihitung seluruhnya di tanggal mulainya, termasuk bila melewati libur resmi.') : null,
     hint('Lembur perlu persetujuan pekerja dan perintah tertulis atau digital.')),
   [['Simpan', () => {
     const t = d.min.trim();
@@ -108,12 +110,12 @@ function kartu(s, emp, day, today) {
 // Hadir yang lupa dicatat pulang, dan usulan lembur yang belum diputuskan.
 export function menunggu(s) {
   const akhir = new Map();
-  for (const c of s.closed.values()) if (c.to > (akhir.get(c.emp) || '')) akhir.set(c.emp, c.to);
+  for (const c of s.closed.values()) akhir.set(c.emp, [...(akhir.get(c.emp) || []), c]);
   const lembur = [];
   const lupa = [];
   const kemarin = geser(app.repo.hariIni(), -1);
   for (const a of s.att.values()) {
-    if (a.st !== 'hadir' || a.day <= (akhir.get(a.emp) || '')) continue;
+    if (a.st !== 'hadir' || akhir.get(a.emp)?.some((c) => c.from <= a.day && a.day <= c.to)) continue;
     const emp = s.emp.get(a.emp);
     if (!emp || !bekerjaPada(emp, a.day)) continue;
     if (!a.out) { if (a.day < kemarin) lupa.push({ emp, day: a.day }); continue; }

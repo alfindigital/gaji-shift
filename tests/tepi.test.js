@@ -392,7 +392,7 @@ test('THR harian lepas: rata-rata dari periode tertutup, bulan tanpa data wajib 
   const e = await orang(repo, { pay: 'harian', status: 'lepas', base: 100000, holidayPaid: false, start: '2026-12-10' });
   assert.deepEqual(bulanRata(e, '2027-03-10'), ['2027-01', '2027-02']);
   await isiPenuh(repo, e, '2027-01-01', '2027-01-31');
-  await tutup(repo, e, '2027-01-01', {});
+  await tutup(repo, e, '2027-01-01', { lompatOk: true });
   let s = await repo.muat();
   let h = hitungThr(s, s.emp.get(e.id), '2027-03-10');
   assert.deepEqual([h.kurang.map((x) => x.ym), h.amount, h.months], [['2027-02'], 0, 3]);
@@ -438,4 +438,70 @@ test('batas 100 karyawan dan 3 tahun catatan tetap lancar', async () => {
   s = await repo.muat();
   for (const id of ids) await gaji(repo, s.emp.get(id), '2027-12-01');
   assert.ok(performance.now() - t < 4000, `hitung 100 slip: ${performance.now() - t} ms`);
+});
+
+test('THR mingguan: bulan dengan lima minggu belum lengkap kalau baru empat yang ditutup', async () => {
+  const { repo } = await siapkan('2027-03-01');
+  // minggu gaji Jumat-Kamis: Januari 2027 punya akhir minggu tanggal 7, 14, 21, 28 (4). Februari 4, 11, 18, 25.
+  // minggu Senin-Minggu: Januari berakhir 3, 10, 17, 24, 31 (5).
+  const w = await orang(repo, { pay: 'harian', status: 'lepas', base: 100000, holidayPaid: false, start: '2026-01-05', freq: 'mingguan', anchor: 1 });
+  await isiPenuh(repo, w, '2026-12-28', '2027-01-31');
+  for (const d of ['2027-01-04', '2027-01-11', '2027-01-18', '2027-01-25']) await tutup(repo, w, d, { lompatOk: true });
+  let s = await repo.muat();
+  const jan = () => hitungThr(s, s.emp.get(w.id), '2027-03-10').kurang.some((x) => x.ym === '2027-01');
+  assert.equal(jan(), true);
+  await tutup(repo, w, '2026-12-28', { lompatOk: true });
+  s = await repo.muat();
+  assert.equal(jan(), false);
+});
+
+test('ganti cara upah ditolak selama ada hari belum digaji atau angka lama', async () => {
+  const { repo } = await siapkan('2027-05-01');
+  const e = await orang(repo, { pay: 'harian', base: 100000, holidayPaid: true, start: '2027-04-01' });
+  await isiPenuh(repo, e, '2027-04-01', '2027-04-30');
+  const bulan = { ...e, pay: 'bulanan', holidayPaid: false, wages: [{ from: '2027-04-01', base: 2500000, fixed: 0, daily: 0 }] };
+  await assert.rejects(repo.simpanKaryawan(bulan), /belum digaji/);
+  await tutup(repo, e, '2027-04-01');
+  await assert.rejects(repo.simpanKaryawan({ ...bulan, wages: e.wages }), /angka upah lama/);
+  await repo.simpanKaryawan(bulan);
+});
+
+test('yang berhenti di tengah periode bisa digaji di hari terakhirnya', async () => {
+  const { repo, atur } = await siapkan('2027-04-15', '23:00');
+  const e = await orang(repo, { base: 2600000, start: '2027-04-01' });
+  await repo.simpanKaryawan({ ...e, end: '2027-04-15', endWhy: 'sendiri' });
+  await isiPenuh(repo, e, '2027-04-01', '2027-04-30');
+  await hadir(repo, e, '2027-04-15', '08:00', '16:00');
+  atur('2027-04-15', '23:30');
+  assert.equal((await tutup(repo, e, '2027-04-01')).net, 1300000);
+});
+
+test('periode pertama yang melompati bulan sebelumnya diberi tahu', async () => {
+  const { repo } = await siapkan('2027-07-01');
+  const e = await orang(repo, { start: '2027-04-01' });
+  await isiPenuh(repo, e, '2027-05-01', '2027-05-31');
+  await assert.rejects(tutup(repo, e, '2027-05-01'), /belum digaji/);
+});
+
+test('shift semalam yang belum selesai tidak ikut diisi sesuai jadwal', async () => {
+  const { repo, atur } = await siapkan('2027-04-06', '02:00');
+  const e = await orang(repo);
+  await repo.simpanShift({ id: 'm', name: 'Malam', code: 'M', color: 1, start: '22:00', end: '06:00', brk: 60, min: 0 });
+  await repo.setJadwal(e.id, '2027-04-05', 'm');
+  const hari = async () => repo.kosongSesuaiJadwal(await repo.muat(), e.id, '2027-04-05', '2027-04-06').map((x) => x.day);
+  assert.deepEqual(await hari(), []);
+  atur('2027-04-06', '07:00');
+  assert.deepEqual(await hari(), ['2027-04-05']);
+});
+
+test('data contoh bisa dibuat di tanggal mana pun', async () => {
+  const { isiContoh } = await import('../js/contoh.js');
+  const { jamLokal } = await import('./bantu.js');
+  for (const hari of ['2026-12-23', '2027-01-01', '2027-03-02', '2027-05-31', '2028-02-29']) {
+    const repo = createRepo({ db: (await siapkan()).db, now: () => jamLokal(hari, '09:00') });
+    await isiContoh(repo, jamLokal(hari, '09:00'));
+    const s = await repo.muat();
+    assert.equal(s.emp.size, 4, hari);
+    assert.equal(s.rusak.length, 0, hari);
+  }
 });

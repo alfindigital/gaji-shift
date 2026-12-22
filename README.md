@@ -69,7 +69,7 @@ Hal yang tidak diatur jelas, dipilih yang tidak merugikan pekerja.
 - Kalau minggu itu ada minimal satu isian di tabel, tabel berlaku seminggu. Kosong berarti libur.
 - Memilih sel di minggu yang masih memakai pola menyalin hari kerja lain dari pola ke tabel.
 - Isian di tabel lebih banyak dari pola (6 atau 5 hari): kelebihannya dihitung **hari istirahat**. Yang dipilih dulu hari libur mingguan pola, lalu yang paling akhir.
-- Satu orang satu shift per hari. Shift dihitung di tanggal mulainya.
+- Satu orang satu shift per hari. Shift dihitung seluruhnya di tanggal mulainya, termasuk bila melewati libur resmi.
 - Jam pola di hari terpendek pulang lebih awal (mulai + jam hari terpendek).
 - Istirahat dari tombol Pulang hanya dipotong kalau kerja lebih dari 4 jam.
 - Hari kosong berarti belum diisi. Shift di libur resmi yang dijadwalkan lewat tabel juga wajib diisi.
@@ -99,14 +99,16 @@ Hal yang tidak diatur jelas, dipilih yang tidak merugikan pekerja.
 - Batas 50% dihitung dari upah tanpa bonus, sesudah dikurangi potongan persen. Semua potongan bernama dan kasbon ikut.
 - Kasbon bertanggal sampai akhir periode ikut dipotong.
 - Tiap baris dibulatkan sekali ke rupiah terdekat, setengah ke atas.
-- Periode ditutup paling cepat di hari terakhirnya.
+- Periode ditutup paling cepat di hari terakhirnya. Yang berhenti boleh digaji sejak hari terakhir kerjanya.
+- Ganti cara upah hanya bisa kalau semua catatan hadirnya sudah digaji, dan semua angka upah diisi ulang.
+- Hari yang terlompat (belum masuk gaji mana pun) harus dicentang sebelum menutup.
 
 ### THR
 
 - Masa kerja bulan penuh sampai tanggal hari raya.
 - Karyawan tetap yang diberhentikan 30 hari atau kurang sebelum hari raya tetap berhak. Yang berhenti sendiri tidak wajib.
 - Rata-rata (harian lepas dan per jam): bulan kalender penuh sebelum bulan hari raya, paling banyak 12. Kalau sudah berhenti, bulan sebelum berhenti. Bulan pertama yang tidak penuh tidak ikut, kecuali hanya itu yang ada.
-- Upah sebulan = jumlah upah (tanpa bonus) dari periode tertutup yang **berakhir** di bulan itu. Dianggap lengkap kalau mencakup minimal 28 hari. Bulan lain wajib diisi.
+- Upah sebulan = jumlah upah (tanpa bonus) dari periode tertutup yang **berakhir** di bulan itu. Dianggap lengkap hanya kalau semua siklus gaji yang berakhir di bulan itu sudah ditutup (misalnya kelima minggunya). Bulan lain wajib diisi.
 - THR harian bukan lepas = 25 atau 21 kali upah harian. Ini pendekatan.
 
 ## Batas

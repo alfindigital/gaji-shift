@@ -61,7 +61,7 @@ small { display: block; color: var(--muted); font-size: 0.8rem; font-weight: 400
 .sub a[aria-current="page"] { background: var(--primary); color: var(--on-primary); }
 
 .field { margin: 10px 0; }
-.field label, .label { display: block; font-weight: 600; margin: 0 0 4px; }
+.field > label, .label { display: block; font-weight: 600; margin: 0 0 4px; }
 input, select, textarea { width: 100%; min-height: 44px; padding: 8px 10px; border: 1px solid var(--muted); border-radius: 6px; background: var(--surface); color: var(--ink); font: inherit; }
 input[type="checkbox"], input[type="radio"] { width: 22px; height: 22px; min-height: 0; margin: 0; flex: none; accent-color: var(--primary); }
 .centang { display: flex; align-items: center; gap: 10px; min-height: 44px; cursor: pointer; }
@@ -147,6 +147,7 @@ table { border-collapse: collapse; width: 100%; }
 .slip p { margin: 4px 0; font-size: 0.9rem; }
 .slip td, .slip th { padding: 4px 2px; border-bottom: 1px solid var(--line); vertical-align: top; text-align: left; font-size: 0.9rem; }
 .slip .angka { text-align: right; white-space: nowrap; }
+.slip .rinci td:nth-child(-n+2), .slip .rinci th:nth-child(-n+2) { white-space: nowrap; padding-right: 6px; }
 .slip tr.jumlah td { font-weight: 700; }
 .slip tr.total td { font-weight: 800; font-size: 1.1rem; border-top: 3px solid var(--garis); }
 .slip caption { text-align: left; font-weight: 700; padding-top: 8px; font-size: 0.9rem; }
@@ -194,6 +195,7 @@ textarea { font-family: var(--mono); font-size: 0.85rem; }
   .p-slip .slip { break-inside: avoid; border: 1px solid #555555; border-radius: 0; padding: 6px 10px; margin: 0 0 6mm; font-size: 9.5pt; }
   .p-slip .slip td, .p-slip .slip th { padding: 2px; font-size: 9.5pt; }
   .p-slip .slip p { font-size: 9.5pt; }
+  .p-slip .slip:nth-child(2n):not(:last-child) { break-after: page; }
   .p-slip small { display: inline; margin-left: 6px; font-size: 8pt; }
   .p-slip .slip tr.total td { font-size: 11.5pt; }
   .p-slip .ttd > div { margin-top: 26px; }

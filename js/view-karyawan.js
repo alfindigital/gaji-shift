@@ -100,7 +100,7 @@ export function viewOrang(s, [id]) {
         h('div', { class: 'baris-isian' }, field('Tanggal mulai', waktu('o-start', d, 'start')), field('Tanggal berhenti (boleh kosong)', waktu('o-end', d, 'end', 'date', {}, () => gambar()))),
         d.end ? field('Alasan berhenti', pilih('o-why', d, 'endWhy', Object.entries(BERHENTI))) : null),
       h('fieldset', {}, h('legend', {}, 'Cara upah'),
-        field('Dihitung', pilih('o-pay', d, 'pay', Object.entries(CARA_UPAH).filter(([k]) => !(d.status === 'lepas' && k === 'bulanan')), () => { if (d.pay === 'bulanan') d.freq = 'bulanan'; gambar(); })),
+        field('Dihitung', pilih('o-pay', d, 'pay', Object.entries(CARA_UPAH).filter(([k]) => !(d.status === 'lepas' && k === 'bulanan')), () => { if (d.pay === 'bulanan') d.freq = 'bulanan'; gambar(); if (lama) aksi(async () => {}); })),
         d.pay && !bulanan ? field('Dibayar', pilih('o-freq', d, 'freq', [['bulanan', 'Bulanan'], ['mingguan', 'Mingguan']], () => { d.anchor = '1'; gambar(); })) : null,
         d.freq === 'mingguan' && !bulanan
           ? field('Minggu gaji mulai hari', pilih('o-anchor', d, 'anchor', NAMA_HARI.slice(1).map((n, i) => [String(i + 1), n])))
@@ -154,6 +154,7 @@ export function viewOrang(s, [id]) {
     judul(lama ? `Ubah ${lama.name}` : 'Karyawan baru'),
     basi ? h('div', { class: 'problem', role: 'alert' }, 'Data karyawan ini sudah diubah sesudah isian ini dibuka. Isianmu tidak bisa disimpan di atasnya. ',
       button('Buang isianku, muat yang terbaru', () => { gantiDraf(kunci, dariKaryawan(lama)); aksi(async () => {}); }, 'btn--small', { id: 'o-muat' })) : null,
+    lama && d.pay !== lama.pay ? peringatan('Cara upah diganti: isi ulang SEMUA baris upah dengan satuan baru. Hari yang sudah tercatat harus digaji dulu.') : null,
     lama ? hint('Perubahan pola, cara upah, atau upah berlaku juga untuk hari lampau yang gajinya belum ditutup: usulan lembur dan hitungan bisa berubah. Periode tertutup tidak berubah.') : null,
     samarkah() ? hint('Angka sedang disembunyikan, isian rupiah ikut tertutup.') : null,
     form,

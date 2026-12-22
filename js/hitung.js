@@ -157,7 +157,9 @@ export const periodeMemuat = (data, emp, day) => periodeKaryawan(data, emp).find
 // Periode yang disarankan: sesudah penutupan terakhir, atau siklus yang memuat hari ini.
 export function periodeBerikut(data, emp, hariIni) {
   const akhir = periodeKaryawan(data, emp.id).reduce((m, c) => (c.to > m ? c.to : m), '');
+  // Belum pernah ditutup: mulai dari catatan hadir paling awal, supaya gaji bulan lalu tidak terlewat.
   let d = akhir ? geser(akhir, 1) : hariIni;
+  if (!akhir) for (const x of data.att.values()) if (x.emp === emp.id && x.day < d) d = x.day;
   if (emp.end && d > emp.end) d = emp.end;
   if (d < emp.start) d = emp.start;
   return rentangPeriode(data, emp, d);
@@ -175,10 +177,17 @@ export function rentangPeriode(data, emp, day) {
   return { from, to, cycle };
 }
 export function hariTerlompat(data, emp, from) {
-  const sebelum = periodeKaryawan(data, emp.id).filter((c) => c.to < from).map((c) => c.to).sort().at(-1);
-  if (!sebelum) return 0;
+  const tutupan = periodeKaryawan(data, emp.id);
+  const sebelum = tutupan.filter((c) => c.to < from).map((c) => c.to).sort().at(-1);
+  let mulai = sebelum ? geser(sebelum, 1) : '';
+  if (!sebelum && !tutupan.length) {
+    // Belum pernah ditutup: hitung dari catatan hadir paling awal, atau tanggal mulai kalau masih baru.
+    mulai = selisih(emp.start, from) <= 62 ? emp.start : from;
+    for (const x of data.att.values()) if (x.emp === emp.id && x.day < mulai) mulai = x.day;
+  }
+  if (!mulai) return 0;
   let n = 0;
-  for (const d of rentang(geser(sebelum, 1), geser(from, -1))) if (bekerjaPada(emp, d)) n += 1;
+  for (const d of rentang(mulai, geser(from, -1))) if (bekerjaPada(emp, d)) n += 1;
   return n;
 }
 
@@ -359,7 +368,9 @@ export function hitungGaji(data, emp, range, hariIni) {
   const net = gross - jumlah(cuts);
 
   // penahan penutupan
-  if (to > hariIni) tahan.push(`Periode baru selesai ${tulisHari(to)}. Gaji ditutup pada atau sesudah hari itu.`);
+  // Yang berhenti boleh digaji sejak hari terakhirnya, tidak menunggu periode habis.
+  const selesai = emp.end && emp.end < to ? emp.end : to;
+  if (selesai > hariIni) tahan.push(`Periode baru selesai ${tulisHari(selesai)}. Gaji ditutup pada atau sesudah hari itu.`);
   const tahun = tahunBelumSiap(data.liburKv, from, to);
   if (tahun.length) tahan.push(`Daftar libur tahun ${tahun.join(' dan ')} belum diisi. Buka Data, bagian Hari libur, isi lalu nyatakan lengkap.`);
   if (selisih(from, to) > 30) tahan.push('Periode lebih dari 1 bulan.');

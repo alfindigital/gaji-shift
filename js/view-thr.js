@@ -98,6 +98,7 @@ export function viewThrDaftar(s, [id]) {
         ikut ? button('Ubah', () => dialogAnggota(s, t, e), 'btn--small', { id: `ua-${e.id}`, 'aria-label': `Ubah THR ${e.name}` }) : null);
     })),
     h('p', { class: 'besar' }, `${rows.length} orang, jumlah ${rp(total)}`),
+    rows.some((r) => r.kurang.length) ? peringatan(`Jumlah ini BELUM termasuk ${rows.filter((r) => r.kurang.length).map((r) => r.emp.name).join(', ')}: upah bulanannya belum lengkap.`) : null,
     actions(
       button('Tutup daftar', () => dialog('Tutup daftar THR', h('p', {}, `${rows.length} orang, jumlah ${rp(total)}. Sesudah ditutup angkanya tidak berubah walau upah diubah.`), [['Tutup', () => dalamDialog(() => app.repo.tutupThr(t.id, t.v, total), 'Daftar THR ditutup.')]]), 'btn--primary', { id: 'thr-tutup', disabled: rows.length ? null : true }),
       button('Hapus daftar', () => dialog('Hapus daftar ini?', h('p', {}, 'Daftar yang belum ditutup akan dibuang.'), [['Hapus', () => dalamDialog(async () => { await app.repo.hapusThr(t.id, t.v); location.hash = '#/thr'; }), 'btn--bahaya']]), '', { id: 'thr-hapus' })),

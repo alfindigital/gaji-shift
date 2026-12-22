@@ -22,27 +22,28 @@ export async function isiContoh(repo, now) {
   const minggu = senin(today);
   const pilihan = { c1: 'sp', c2: 'sp', c3: 'ss', c4: 'sm' };
   for (const [id, sh] of Object.entries(pilihan)) {
-    for (let i = 0; i < 6; i += 1) await repo.setJadwal(id, geser(minggu, i), sh);
+    // Sabtu memakai jam pola (hari pendek), supaya seminggu tetap 40 jam
+    for (let i = 0; i < 6; i += 1) await repo.setJadwal(id, geser(minggu, i), i < 5 ? sh : 'P');
   }
   const awalBulan = `${today.slice(0, 7)}-01`;
   const lalu = geser(awalBulan, -1);
   const awalLalu = `${lalu.slice(0, 7)}-01`;
   for (const id of ['c1', 'c2', 'c3', 'c4']) {
-    let s = await repo.muat();
+    const s = await repo.muat();
     const n = repo.kosongSesuaiJadwal(s, id, awalLalu, today).length;
     if (n) await repo.isiSesuaiJadwal(id, awalLalu, today, n);
-    s = await repo.muat();
-    // jam pola di hari terpendek tidak menimbulkan lembur, shift tabel di hari Sabtu bisa
-    for (let day = awalLalu; day < today; day = geser(day, 1)) {
-      const a = (await repo.muat()).att.get(`${id}|${day}`);
-      if (a?.st !== 'hadir' || (hariMinggu(day) !== 6 && a.in === '08:00')) continue;
-      const min = hariMinggu(day) === 6 ? 120 : 0;
-      if (min && a.in !== '08:00') await repo.putusLembur(id, day, a.v, 120, { work: 420, kind: 'kerja', normal: 300 }).catch(() => {});
-    }
   }
+  // satu contoh lembur yang sudah disetujui dan satu hari sakit, di bulan lalu
+  const catatan = async (id, urutan) => {
+    const s = await repo.muat();
+    return [...s.att.values()].filter((a) => a.emp === id && a.day <= lalu && a.st === 'hadir' && hariMinggu(a.day) < 6).sort((a, b) => (a.day < b.day ? -1 : 1))[urutan];
+  };
+  const x = await catatan('c1', 2);
+  if (x) {
+    await repo.simpanHadir({ emp: 'c1', day: x.day, v: x.v, st: 'hadir', in: '08:00', out: '19:00', brk: 60 });
+    await repo.putusLembur('c1', x.day, x.v + 1, 180, { work: 600, kind: 'kerja', normal: 420 });
+  }
+  const y = await catatan('c2', 4);
+  if (y) await repo.simpanHadir({ emp: 'c2', day: y.day, v: y.v, st: 'sakit', in: '', out: '', brk: 0 });
   await repo.tambahKasbon({ id: 'ck', emp: 'c2', day: awalLalu, amount: 1000000, inst: 300000, note: 'Contoh' });
-  const s = await repo.muat();
-  const tahunLalu = s.emp.get('c2');
-  const hari = [...s.att.values()].filter((a) => a.emp === tahunLalu.id && a.day <= lalu);
-  if (hari.length > 3) await repo.simpanHadir({ emp: 'c2', day: hari[2].day, v: hari[2].v, st: 'sakit', in: '', out: '', brk: 0 });
 }

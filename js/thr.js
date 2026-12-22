@@ -1,8 +1,8 @@
 // Hitungan THR (Permenaker 6/2016). Murni.
-import { tambahBulan, geser, selisih, tulisHari, tulisBulan, akhirBulan } from './tanggal.js';
+import { tambahBulan, geser, selisih, tulisHari, tulisBulan } from './tanggal.js';
 import { bulat, rupiah } from './uang.js';
 import { hariSebulan } from './aturan.js';
-import { upahPada } from './hitung.js';
+import { upahPada, siklus } from './hitung.js';
 
 export const batasBayar = (day) => geser(day, -7);
 // Bulan penuh tercapai di tanggal yang sama, atau hari terakhir bulan kalau tanggal itu tidak ada.
@@ -39,18 +39,22 @@ export function bulanRata(emp, hariRaya) {
   return penuh.length ? penuh : sebagian;
 }
 // Upah yang diterima di satu bulan menurut periode tertutup yang berakhir di bulan itu (bonus bukan upah).
-// Dianggap lengkap kalau periodenya mencakup paling sedikit 28 hari (atau seluruh hari sejak mulai bekerja).
+// Lengkap hanya kalau SEMUA siklus gaji yang berakhir di bulan itu sudah ditutup (mis. kelima minggunya).
 export function upahBulan(data, emp, ym) {
-  let total = 0;
-  let hari = 0;
-  for (const c of data.closed.values()) {
-    if (c.emp !== emp.id || c.to.slice(0, 7) !== ym) continue;
-    total += c.snap.upah.reduce((a, x) => a + (x.type === 'bonus' ? 0 : x.amount), 0);
-    hari += selisih(c.from > emp.start ? c.from : emp.start, c.to) + 1;
+  const punya = [...data.closed.values()].filter((c) => c.emp === emp.id && c.to.slice(0, 7) === ym);
+  const total = punya.reduce((t, c) => t + c.snap.upah.reduce((a, x) => a + (x.type === 'bonus' ? 0 : x.amount), 0), 0);
+  let lengkap = punya.length > 0;
+  for (let d = `${ym}-01`; d.slice(0, 7) <= ym;) {
+    const [a, b] = siklus(emp, d);
+    if (b.slice(0, 7) === ym) {
+      const akhir = emp.end && emp.end < b ? emp.end : b;
+      for (let x = a > emp.start ? a : emp.start; x <= akhir; x = geser(x, 1)) {
+        if (!punya.some((c) => c.from <= x && x <= c.to)) { lengkap = false; break; }
+      }
+    }
+    d = geser(b, 1);
   }
-  const akhir = `${ym}-${String(akhirBulan(Number(ym.slice(0, 4)), Number(ym.slice(5)))).padStart(2, '0')}`;
-  const perlu = Math.min(28, selisih(emp.start > `${ym}-01` ? emp.start : `${ym}-01`, akhir) + 1);
-  return { total, lengkap: hari > 0 && hari >= perlu, ada: hari > 0 };
+  return { total, lengkap, ada: punya.length > 0 };
 }
 
 // isi: { months, amount, hist: { 'YYYY-MM': rupiah } } dari pengguna (0 atau kosong = tidak diubah).

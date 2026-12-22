@@ -151,6 +151,13 @@ export function createRepo({ db, now = Date.now, newId = idBaru, onChange = () =
       noOT: !!f.noOT, holidayPaid: f.pay === 'bulanan' ? false : f.holidayPaid, divisor: f.divisor === 'tetap' && f.pay === 'bulanan' ? 'tetap' : 'hk',
       pola: { days, off, short, shortH, in: masuk, out: pulangNya, brk }, wages, percents, arch: lama ? lama.arch : false,
     };
+    // Angka upah tidak punya satuan: upah harian lama tidak boleh terbaca sebagai upah bulanan.
+    if (lama && lama.pay !== emp.pay) {
+      if ([...s.att.values()].some((a) => a.emp === emp.id && !periodeMemuat(s, emp.id, a.day))) {
+        tolak('Masih ada catatan hadir yang belum digaji. Tutup gajinya dulu, baru ganti cara upah.');
+      }
+      if (emp.wages.some((w) => lama.wages.some((o) => o.base === w.base))) tolak('Cara upah diganti, tetapi ada angka upah lama. Isi ulang semua baris upah dengan satuan yang baru.');
+    }
     for (const a of s.att.values()) {
       if (a.emp === emp.id && !bekerjaPada(emp, a.day) && !periodeMemuat(s, emp.id, a.day)) tolak(`Ada catatan hadir tanggal ${tulisHari(a.day)} di luar masa kerja yang baru. Catatan itu akan hilang dari gaji. Hapus dulu catatannya kalau memang salah.`);
     }
@@ -378,6 +385,8 @@ export function createRepo({ db, now = Date.now, newId = idBaru, onChange = () =
       for (const day of rentang(from, to < akhir ? to : akhir)) {
         if (!bekerjaPada(emp, day) || s.att.has(kunciHari(empId, day)) || periodeMemuat(s, empId, day)) continue;
         const plan = rencana(s, emp, day);
+        // shift semalam yang belum selesai belum boleh diisi
+        if (day === akhir && plan.end < plan.start && plan.end > jamKini()) continue;
         if (plan.wajibIsi) out.push({ day, st: plan.resmi ? 'libur' : 'hadir', in: plan.resmi ? '' : plan.start, out: plan.resmi ? '' : plan.end, brk: plan.resmi ? 0 : plan.brk });
       }
       return out;
