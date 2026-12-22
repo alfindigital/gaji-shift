@@ -1,0 +1,99 @@
+// Hitungan THR (Permenaker 6/2016). Murni.
+import { tambahBulan, geser, selisih, tulisHari, tulisBulan, akhirBulan } from './tanggal.js';
+import { bulat, rupiah } from './uang.js';
+import { hariSebulan } from './aturan.js';
+import { upahPada } from './hitung.js';
+
+export const batasBayar = (day) => geser(day, -7);
+// Bulan penuh tercapai di tanggal yang sama, atau hari terakhir bulan kalau tanggal itu tidak ada.
+export function masaBulan(mulai, hariRaya) {
+  let n = (Number(hariRaya.slice(0, 4)) - Number(mulai.slice(0, 4))) * 12 + Number(hariRaya.slice(5, 7)) - Number(mulai.slice(5, 7));
+  while (n > 0 && tambahBulan(mulai, n) > hariRaya) n -= 1;
+  return Math.max(0, n);
+}
+// Hak menurut status dan tanggal berhenti.
+export function hakThr(emp, hariRaya) {
+  if (emp.start > hariRaya) return { wajib: false, alasan: 'Belum mulai bekerja pada hari raya itu.' };
+  if (!emp.end || emp.end >= hariRaya) return { wajib: true, alasan: 'Masih bekerja pada hari raya.' };
+  const jarak = selisih(emp.end, hariRaya);
+  if (emp.status === 'kontrak') return { wajib: false, alasan: `Kontrak berakhir ${tulisHari(emp.end)}, sebelum hari raya: tidak wajib (Pasal 7 ayat 3).` };
+  if (emp.status === 'lepas') return { wajib: false, alasan: `Harian lepas berhenti ${tulisHari(emp.end)}, sebelum hari raya. Ketentuan 30 hari hanya untuk karyawan tetap (Pasal 7).` };
+  if (emp.endWhy !== 'phk') return { wajib: false, alasan: `Berhenti ${tulisHari(emp.end)} bukan karena diberhentikan pengusaha. Ketentuan 30 hari tidak berlaku (Pasal 7).` };
+  return jarak <= 30
+    ? { wajib: true, alasan: `Karyawan tetap diberhentikan pengusaha ${jarak} hari sebelum hari raya: tetap berhak (Pasal 7).` }
+    : { wajib: false, alasan: `Diberhentikan ${jarak} hari sebelum hari raya, lebih dari 30 hari: tidak wajib.` };
+}
+export const pakaiRataRata = (emp) => emp.status === 'lepas' || emp.pay === 'jam';
+
+// Bulan kalender yang dihitung untuk rata-rata: paling banyak 12 bulan penuh terakhir sebelum bulan hari raya
+// (atau sebelum bulan berhenti). Bulan pertama yang tidak penuh tidak ikut, kecuali hanya itu yang ada.
+export function bulanRata(emp, hariRaya) {
+  const acuan = emp.end && emp.end < hariRaya ? geser(emp.end, 1) : hariRaya;
+  const penuh = [];
+  const sebagian = [];
+  for (let i = 12; i >= 1; i -= 1) {
+    const ym = tambahBulan(`${acuan.slice(0, 7)}-01`, -i).slice(0, 7);
+    if (`${ym}-01` >= emp.start) penuh.push(ym);
+    else if (ym >= emp.start.slice(0, 7)) sebagian.push(ym);
+  }
+  return penuh.length ? penuh : sebagian;
+}
+// Upah yang diterima di satu bulan menurut periode tertutup yang berakhir di bulan itu (bonus bukan upah).
+// Dianggap lengkap kalau periodenya mencakup paling sedikit 28 hari (atau seluruh hari sejak mulai bekerja).
+export function upahBulan(data, emp, ym) {
+  let total = 0;
+  let hari = 0;
+  for (const c of data.closed.values()) {
+    if (c.emp !== emp.id || c.to.slice(0, 7) !== ym) continue;
+    total += c.snap.upah.reduce((a, x) => a + (x.type === 'bonus' ? 0 : x.amount), 0);
+    hari += selisih(c.from > emp.start ? c.from : emp.start, c.to) + 1;
+  }
+  const akhir = `${ym}-${String(akhirBulan(Number(ym.slice(0, 4)), Number(ym.slice(5)))).padStart(2, '0')}`;
+  const perlu = Math.min(28, selisih(emp.start > `${ym}-01` ? emp.start : `${ym}-01`, akhir) + 1);
+  return { total, lengkap: hari > 0 && hari >= perlu, ada: hari > 0 };
+}
+
+// isi: { months, amount, hist: { 'YYYY-MM': rupiah } } dari pengguna (0 atau kosong = tidak diubah).
+export function hitungThr(data, emp, hariRaya, isi = {}) {
+  const hak = hakThr(emp, hariRaya);
+  const hitungBulan = emp.start > hariRaya ? 0 : masaBulan(emp.start, hariRaya);
+  const months = Math.max(hitungBulan, Math.min(12, isi.months || 0));
+  const porsi = Math.min(12, months);
+  const out = { ...hak, hitungBulan, months, kurang: [], sumber: [], hitung: 0, amount: 0, dasar: '' };
+  if (months < 1) {
+    out.wajib = false;
+    out.alasan = hak.wajib ? 'Masa kerja kurang dari 1 bulan: tidak wajib.' : hak.alasan;
+  }
+  const pada = emp.end && emp.end < hariRaya ? emp.end : hariRaya;
+  if (pakaiRataRata(emp)) {
+    let jumlahUpah = 0;
+    let bulan = bulanRata(emp, hariRaya);
+    if (!bulan.length) bulan = [pada.slice(0, 7)];
+    for (const ym of bulan) {
+      const u = upahBulan(data, emp, ym);
+      const isian = isi.hist?.[ym];
+      if (u.lengkap) { jumlahUpah += u.total; out.sumber.push({ ym, amount: u.total, dari: 'periode ditutup' }); }
+      else if (Number.isSafeInteger(isian)) { jumlahUpah += isian; out.sumber.push({ ym, amount: isian, dari: 'diisi' }); }
+      else out.kurang.push({ ym, sebagian: u.ada ? u.total : 0 });
+    }
+    if (!out.kurang.length) {
+      out.hitung = bulat(BigInt(jumlahUpah) * BigInt(porsi), BigInt(bulan.length) * 12n);
+      out.dasar = `rata-rata ${bulan.length} bulan (${tulisBulan(bulan[0])} sampai ${tulisBulan(bulan.at(-1))}) = ${rupiah(bulat(jumlahUpah, bulan.length))}`;
+    }
+  } else {
+    const w = upahPada(emp, pada);
+    let sebulan;
+    if (emp.pay === 'harian') {
+      const x = hariSebulan(emp.pola.days);
+      sebulan = w.base * x;
+      out.dasar = `${x} x upah harian ${rupiah(w.base)} = ${rupiah(sebulan)} (pendekatan)`;
+    } else {
+      sebulan = w.base + w.fixed;
+      out.dasar = `upah pokok + tunjangan tetap = ${rupiah(sebulan)}`;
+    }
+    out.hitung = bulat(BigInt(sebulan) * BigInt(porsi), 12);
+  }
+  if (months < 1) out.hitung = 0;
+  out.amount = Math.max(out.hitung, isi.amount || 0);
+  return out;
+}
