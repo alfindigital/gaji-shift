@@ -36,7 +36,7 @@ async function hariLembur(pola, day, masuk, pulang, brk) {
   await hadir(repo, e, day, masuk, pulang, brk);
   const s = await repo.muat();
   const h = infoHari(s, s.emp.get(e.id), day);
-  await repo.putusLembur(e.id, day, h.att.v, h.usul, { work: h.work, kind: h.plan.kind, normal: h.plan.normal });
+  await repo.putusLembur(e.id, day, h.att.v, h.usul, { work: h.work, kind: h.plan.kind, normal: h.plan.normal, minggu: h.minggu });
   return (await gaji(repo, e, day)).lembur[0];
 }
 test('contoh lembur lewat data hadir sungguhan', async () => {
@@ -55,10 +55,10 @@ test('libur resmi di hari terpendek dan pola 5 hari', async () => {
   assert.equal((await gaji(repo, b, '2027-05-06')).lembur[0].amount, 460000);
 });
 
-async function bulanan(alpa, divisor, base = 2600000) {
+async function bulanan(alpa, base = 2600000) {
   // April 2027 dengan pola 6 hari: 30 hari, 4 Minggu = 26 hari kerja, tanpa libur resmi.
   const { repo } = await siapkan('2027-05-01');
-  const e = await orang(repo, { base, divisor });
+  const e = await orang(repo, { base });
   await isiPenuh(repo, e, '2027-04-01', '2027-04-30');
   const s = await repo.muat();
   const hariKerja = [...s.att.values()].map((a) => a.day).sort();
@@ -66,14 +66,11 @@ async function bulanan(alpa, divisor, base = 2600000) {
   for (const d of hariKerja.slice(0, alpa)) await tandai(repo, e, d, 'alpa');
   return gaji(repo, e, '2027-04-01');
 }
-test('bulanan: potongan hari tidak dibayar', async () => {
-  assert.equal((await bulanan(2, 'hk')).net, 2400000);
-  assert.equal((await bulanan(2, 'tetap')).net, 2392000);
-  assert.equal((await bulanan(26, 'hk')).net, 0);
-  assert.equal((await bulanan(26, 'tetap')).net, 0);
-  assert.equal((await bulanan(25, 'hk')).net, 100000);
-  assert.equal((await bulanan(25, 'tetap')).net, 104000);
-  assert.equal((await bulanan(0, 'tetap')).net, 2600000);
+test('bulanan: potongan hari tidak dibayar sebanding hari kerja terencana', async () => {
+  assert.equal((await bulanan(0)).net, 2600000);
+  assert.equal((await bulanan(2)).net, 2400000);
+  assert.equal((await bulanan(25)).net, 100000);
+  assert.equal((await bulanan(26)).net, 0);
 });
 test('kasbon Rp1.000.000 cicilan Rp300.000 habis di gajian ke-4', async () => {
   const { repo, atur } = await siapkan('2027-01-01');

@@ -60,16 +60,17 @@ const keteranganKali = (kind, days) => {
 const NAMA_KIND = { kerja: 'Hari kerja', istirahat: 'Hari istirahat', resmi: 'Libur resmi', pendek: 'Libur resmi di hari terpendek' };
 export function dialogLembur(s, emp, day) {
   const info = infoHari(s, emp, day);
-  const { att, plan, work, usul } = info;
+  const { att, plan, work, usul, minggu } = info;
   const d = { min: String(info.diputus ? att.ot.min : usul) };
-  const lihat = { work, kind: plan.kind, normal: plan.normal };
+  const lihat = { work, kind: plan.kind, normal: plan.normal, minggu };
   const simpan = (min) => dalamDialog(() => app.repo.putusLembur(emp.id, day, att.v, min, lihat), 'Lembur diputuskan.');
   dialog(`Lembur ${emp.name}`, h('div', {},
     h('p', {}, `${tulisHariPanjang(day)}. ${NAMA_KIND[plan.kind]}.`),
     h('p', {}, `Bekerja ${tulisMenit(work)} (${att.in} sampai ${att.out}, istirahat ${att.brk} mnt).${plan.kind === 'kerja' ? ` Jam normal ${tulisMenit(plan.normal)}.` : ' Semua jam kerja hari ini dihitung lembur.'}`),
+    minggu ? note(`Asal usulan: ${usul > minggu ? `di atas jam normal hari ini ${tulisMenit(usul - minggu)}, ` : ''}lewat 40 jam minggu ini: ${tulisMenit(minggu)}.`) : null,
     field(`Menit lembur yang disetujui (usulan ${usul})`, teks('l-min', d, 'min', { inputmode: 'numeric' }), `Boleh 0. Pengali: ${keteranganKali(plan.kind, emp.pola.days)}.`),
     usul > 240 && plan.kind === 'kerja' ? peringatan('Lewat batas 4 jam sehari. Tetap dibayar kalau disetujui.') : null,
-    hint(plan.kind === 'kerja' ? 'Menit di atas jam normal yang tidak disetujui tidak dibayar.' : 'Menit yang tidak disetujui di hari istirahat atau libur TIDAK dibayar sebagai lembur.'),
+    hint(plan.kind === 'kerja' ? 'Menit yang tidak disetujui tidak dibayar sebagai lembur.' : 'Menit yang tidak disetujui di hari istirahat atau libur TIDAK dibayar sebagai lembur.'),
     att.out < att.in ? hint('Shift ini dihitung seluruhnya di tanggal mulainya, termasuk bila melewati libur resmi.') : null,
     hint('Lembur perlu persetujuan pekerja dan perintah tertulis atau digital.')),
   [['Simpan', () => {
@@ -102,6 +103,7 @@ function kartu(s, emp, day, today) {
     tandaLibur(plan),
     att && att.st !== 'hadir' ? h('p', { class: 'stempel' }, STATUS_HADIR[att.st]) : barisJam(att),
     telat ? h('p', { class: 'hint' }, `Terlambat ${telat} menit (tidak memotong gaji).`) : null,
+    info.putus && info.minggu ? h('p', { class: 'hint' }, `Termasuk lewat 40 jam minggu ini: ${tulisMenit(info.minggu)}.`) : null,
     info.diputus ? h('p', { class: 'hint' }, `Lembur disetujui ${tulisMenit(att.ot.min)}.`) : null,
     terkunci ? h('p', { class: 'hint' }, 'Gaji periode ini sudah ditutup.') : null,
     actions(tombol));
@@ -209,7 +211,7 @@ export function viewLembur(s) {
     hint('Gaji tidak bisa ditutup selama ada usulan yang belum diputuskan.'),
     m.lembur.length ? h('ul', { class: 'daftar' }, m.lembur.slice(0, 100).map(({ emp, day }) => {
       const info = infoHari(s, emp, day);
-      return h('li', {}, h('span', {}, h('b', {}, emp.name), ` ${tulisHari(day)}, usulan ${tulisMenit(info.usul)}`, info.plan.kind === 'kerja' ? '' : ' (hari libur)'),
+      return h('li', {}, h('span', {}, h('b', {}, emp.name), ` ${tulisHari(day)}, usulan ${tulisMenit(info.usul)}`, info.plan.kind === 'kerja' ? '' : ' (hari libur)', info.minggu ? `, lewat 40 jam minggu ini: ${tulisMenit(info.minggu)}` : ''),
         button('Putuskan', () => dialogLembur(s, emp, day), 'btn--small btn--primary', { id: `p-${emp.id}-${day}`, 'aria-label': `Putuskan lembur ${emp.name} ${tulisHari(day)}` }));
     })) : note('Tidak ada yang menunggu.'),
     m.lembur.length > 100 ? hint(`Menampilkan 100 dari ${m.lembur.length}. Sisanya muncul sesudah ini diputuskan.`) : null,

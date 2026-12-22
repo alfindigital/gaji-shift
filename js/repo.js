@@ -148,7 +148,7 @@ export function createRepo({ db, now = Date.now, newId = idBaru, onChange = () =
     }));
     const emp = {
       id: f.id, v: lama ? lama.v + 1 : 1, name, role: rapikan(f.role, 40), start, end, endWhy: end ? f.endWhy : '', status: f.status, pay: f.pay, freq, anchor,
-      noOT: !!f.noOT, holidayPaid: f.pay === 'bulanan' ? false : f.holidayPaid, divisor: f.divisor === 'tetap' && f.pay === 'bulanan' ? 'tetap' : 'hk',
+      noOT: !!f.noOT, holidayPaid: f.pay === 'bulanan' ? false : f.holidayPaid,
       pola: { days, off, short, shortH, in: masuk, out: pulangNya, brk }, wages, percents, arch: lama ? lama.arch : false,
     };
     // Angka upah tidak punya satuan: upah harian lama tidak boleh terbaca sebagai upah bulanan.
@@ -409,9 +409,9 @@ export function createRepo({ db, now = Date.now, newId = idBaru, onChange = () =
       const h = infoHari(s, emp, day);
       if (emp.noOT) tolak(`${emp.name} diatur tidak mendapat lembur.`);
       if (!h.work) tolak('Jam masuk dan pulang belum lengkap.');
-      if (h.work !== lihat.work || h.plan.kind !== lihat.kind || h.plan.normal !== lihat.normal) tolak('Jadwal atau jamnya baru berubah. Lihat usulan yang baru.');
+      if (h.work !== lihat.work || h.plan.kind !== lihat.kind || h.plan.normal !== lihat.normal || h.minggu !== lihat.minggu) tolak('Jadwal atau jamnya baru berubah. Lihat usulan yang baru.');
       if (!Number.isInteger(min) || min < 0 || min > h.work) tolak(`Menit lembur harus 0 sampai ${h.work}.`);
-      await w.put('att', { ...a, v: a.v + 1, ot: { min, work: h.work, normal: h.plan.normal, kind: h.plan.kind } });
+      await w.put('att', { ...a, v: a.v + 1, ot: { min, work: h.work, normal: h.plan.normal, minggu: h.minggu, kind: h.plan.kind } });
       return {};
     }),
 

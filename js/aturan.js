@@ -30,7 +30,7 @@ export const CUTI_BERSAMA_2027 = [
 
 export const DASAR = [
   ['Berlakunya aturan', `UU 27/2026 Pelindungan Ketenagakerjaan berlaku 28 Oktober 2026 dan mencabut UU 13/2003. Peraturan pelaksana lama tetap berlaku sepanjang tidak bertentangan (Pasal 310). Aturan pelaksana baru paling lama 1 tahun (Pasal 312). Diperiksa ${DIPERIKSA}, aturan pelaksana baru bisa mengubahnya.`],
-  ['Jam normal', '6 hari kerja: 7 jam sehari. 5 hari kerja: 8 jam sehari. Keduanya 40 jam seminggu (UU 27/2026 Pasal 115).'],
+  ['Jam normal', '6 hari kerja: 7 jam sehari. 5 hari kerja: 8 jam sehari. Keduanya 40 jam seminggu (UU 27/2026 Pasal 115). Kerja di atas 7 atau 8 jam sehari, atau di atas 40 jam seminggu, adalah lembur (Pasal 116 ayat 2). Seminggu dihitung Senin sampai Minggu: menit kerja biasa di hari kerja dijumlahkan, dan yang lewat 40 jam masuk usulan lembur hari itu. Cuti dan sakit tidak ikut dijumlahkan. Hari istirahat dan libur resmi tidak ikut karena sudah lembur penuh.'],
   ['Syarat lembur', 'Perlu persetujuan pekerja dan perintah tertulis atau digital. Paling lama 4 jam sehari dan 18 jam seminggu (UU 27/2026 Pasal 116). Batas itu tidak termasuk lembur di hari istirahat dan libur resmi (PP 35/2021 Pasal 26 ayat 2). Yang kelebihan tetap dibayar di aplikasi ini.'],
   ['Upah lembur hari kerja', 'Jam pertama 1,5 kali upah sejam, jam berikutnya 2 kali (UU 27/2026 Pasal 116; PP 35/2021 Pasal 31).'],
   ['Lembur di hari istirahat dan libur resmi', 'Pola 6 hari: jam 1 sampai 7 = 2 kali, jam 8 = 3 kali, jam 9 sampai 11 = 4 kali. Libur resmi di hari kerja terpendek: jam 1 sampai 5 = 2 kali, jam 6 = 3 kali, jam 7 sampai 9 = 4 kali. Pola 5 hari: jam 1 sampai 8 = 2 kali, jam 9 = 3 kali, jam 10 sampai 12 = 4 kali (UU 27/2026 Pasal 125). Jam di atas tabel dihitung 4 kali.'],

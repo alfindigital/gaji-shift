@@ -20,7 +20,7 @@ export function formulir(o = {}) {
   const start = o.start || '2026-01-01';
   return {
     id: o.id || idUji(), name: o.name || `K${urut}`, role: '', start, end: '', endWhy: '', status: o.status || 'tetap', pay,
-    freq: 'bulanan', anchor: 1, noOT: false, holidayPaid: pay === 'bulanan' ? false : true, divisor: 'hk', pola: POLA6,
+    freq: 'bulanan', anchor: 1, noOT: false, holidayPaid: pay === 'bulanan' ? false : true, pola: POLA6,
     wages: [{ from: start, base: o.base ?? (pay === 'bulanan' ? 3460000 : pay === 'harian' ? 120000 : 20000), fixed: o.fixed || 0, daily: o.daily || 0 }],
     percents: [], ...o,
   };
@@ -40,7 +40,7 @@ export async function putus(repo, emp, day, min) {
   const s = await repo.muat();
   const { infoHari } = await import('../js/hitung.js');
   const h = infoHari(s, s.emp.get(emp.id), day);
-  await repo.putusLembur(emp.id, day, h.att.v, min ?? h.usul, { work: h.work, kind: h.plan.kind, normal: h.plan.normal });
+  await repo.putusLembur(emp.id, day, h.att.v, min ?? h.usul, { work: h.work, kind: h.plan.kind, normal: h.plan.normal, minggu: h.minggu });
 }
 export async function tandai(repo, emp, day, st) {
   const s = await repo.muat();

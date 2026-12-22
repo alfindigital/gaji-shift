@@ -36,7 +36,7 @@ const BENTUK = {
     && pilih(e.status, STATUS_KERJA) && pilih(e.pay, CARA_UPAH) && (e.freq === 'bulanan' || e.freq === 'mingguan')
     && !(e.pay === 'bulanan' && (e.freq !== 'bulanan' || e.status === 'lepas'))
     && bil(e.anchor, 1, e.freq === 'mingguan' ? 7 : 31) && typeof e.noOT === 'boolean' && typeof e.holidayPaid === 'boolean'
-    && (e.divisor === 'hk' || e.divisor === 'tetap') && polaSah(e.pola)
+    && polaSah(e.pola)
     && daftar(e.wages, upahSah, 200) && e.wages.length > 0 && e.wages.every((w, i) => !i || w.from > e.wages[i - 1].from)
     && daftar(e.percents, persenSah, 10) && typeof e.arch === 'boolean',
   shift: (s) => id(s.id) && s.id !== 'P' && bil(s.v, 1, 1e9) && str(s.name, 30, 1) && str(s.code, 3, 1) && bil(s.color, 0, 5)
@@ -47,7 +47,7 @@ const BENTUK = {
     && (a.in === '' || jamSah(a.in)) && (a.out === '' || jamSah(a.out)) && bil(a.brk, 0, 1439)
     && (a.st === 'hadir' ? a.in !== '' && (a.out === '' || (a.in !== a.out && a.brk < panjang(a.in, a.out))) : a.in === '' && a.out === '')
     && typeof a.inEdit === 'boolean' && typeof a.outEdit === 'boolean'
-    && (a.ot === null || (obj(a.ot) && bil(a.ot.min, 0, a.ot.work) && bil(a.ot.work, 0, 1440) && bil(a.ot.normal, 0, 480) && str(a.ot.kind, 12, 1))),
+    && (a.ot === null || (obj(a.ot) && bil(a.ot.min, 0, a.ot.work) && bil(a.ot.work, 0, 1440) && bil(a.ot.normal, 0, 480) && bil(a.ot.minggu, 0, 480) && str(a.ot.kind, 12, 1))),
   kasbon: (k) => id(k.id) && bil(k.v, 1, 1e9) && id(k.emp) && hariSah(k.day) && uang(k.amount) && k.amount > 0 && uang(k.inst) && k.inst > 0
     && str(k.note, 100) && daftar(k.cash, (c) => obj(c) && id(c.id) && hariSah(c.day) && uang(c.amount) && c.amount > 0, 500)
     && k.cash.reduce((a, c) => a + c.amount, 0) <= k.amount,
@@ -65,7 +65,7 @@ const BENTUK = {
 function snapSah(s) {
   return obj(s) && str(s.name, 40, 1) && str(s.role, 40) && pilih(s.pay, CARA_UPAH) && pilih(s.status, STATUS_KERJA)
     && Array.isArray(s.cycle) && s.cycle.length === 2 && s.cycle.every(hariSah)
-    && daftar(s.days, (d) => obj(d) && hariSah(d.day) && str(d.st, 10) && str(d.in, 5) && str(d.out, 5) && bil(d.work, 0, 1440) && bil(d.ot, 0, 1440) && str(d.kind, 12), 31)
+    && daftar(s.days, (d) => obj(d) && hariSah(d.day) && str(d.st, 10) && str(d.in, 5) && str(d.out, 5) && bil(d.work, 0, 1440) && bil(d.ot, 0, 1440) && str(d.kind, 12) && bil(d.normal, 0, 480) && bil(d.minggu, 0, 480), 31)
     && daftar(s.upah, (x) => obj(x) && str(x.label, 120, 1) && str(x.detail, 300) && besar(x.amount), 300)
     && daftar(s.lembur, (x) => obj(x) && hariSah(x.day) && bil(x.min, 1, 1440) && str(x.pengali, 200) && str(x.dasar, 100) && besar(x.amount), 31)
     && daftar(s.cuts, (x) => obj(x) && str(x.kind, 10, 1) && str(x.label, 120, 1) && str(x.detail, 300) && besar(x.amount), 700)

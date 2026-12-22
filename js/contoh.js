@@ -9,7 +9,7 @@ export async function isiContoh(repo, now) {
   const pola = { days: 6, off: [7], short: 6, shortH: 5, in: '08:00', out: '16:00', brk: 60 };
   const orang = async (id, name, role, pay, base, extra = {}) => repo.simpanKaryawan({
     id, name, role, start: mulai, end: '', endWhy: '', status: 'tetap', pay, freq: 'bulanan', anchor: 1, noOT: false, holidayPaid: pay === 'bulanan' ? false : true,
-    divisor: 'hk', pola, wages: [{ from: mulai, base, fixed: extra.fixed || 0, daily: extra.daily || 0 }], percents: [], ...extra,
+    pola, wages: [{ from: mulai, base, fixed: extra.fixed || 0, daily: extra.daily || 0 }], percents: [], ...extra,
   });
   await orang('c1', 'Sari', 'Kasir', 'bulanan', 2600000, { fixed: 300000, daily: 15000 });
   await orang('c2', 'Budi', 'Dapur', 'bulanan', 2800000);
@@ -41,7 +41,7 @@ export async function isiContoh(repo, now) {
   const x = await catatan('c1', 2);
   if (x) {
     await repo.simpanHadir({ emp: 'c1', day: x.day, v: x.v, st: 'hadir', in: '08:00', out: '19:00', brk: 60 });
-    await repo.putusLembur('c1', x.day, x.v + 1, 180, { work: 600, kind: 'kerja', normal: 420 });
+    await repo.putusLembur('c1', x.day, x.v + 1, 180, { work: 600, kind: 'kerja', normal: 420, minggu: 0 });
   }
   const y = await catatan('c2', 4);
   if (y) await repo.simpanHadir({ emp: 'c2', day: y.day, v: y.v, st: 'sakit', in: '', out: '', brk: 0 });

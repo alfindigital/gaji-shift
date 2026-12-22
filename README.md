@@ -42,6 +42,7 @@ Diperiksa 23 Desember 2026. Aturan pelaksana baru bisa mengubahnya.
 |---|---|---|
 | Berlakunya | UU baru berlaku 28 Okt 2026 dan mencabut UU 13/2003. Aturan pelaksana lama berlaku sepanjang tidak bertentangan. | UU 27/2026 Pasal 310, 311, 312 |
 | Jam normal | 6 hari: 7 jam. 5 hari: 8 jam. Keduanya 40 jam seminggu. | UU 27/2026 Pasal 115 |
+| Lembur harian dan mingguan | Di atas 7 atau 8 jam sehari, atau 40 jam seminggu (Senin sampai Minggu), adalah lembur. | UU 27/2026 Pasal 115 ayat 2, Pasal 116 ayat 2 |
 | Syarat lembur | Persetujuan pekerja dan perintah tertulis atau digital. Paling lama 4 jam sehari, 18 jam seminggu. | UU 27/2026 Pasal 116 |
 | Batas 4 dan 18 jam | Tidak termasuk lembur di hari istirahat dan libur resmi. | PP 35/2021 Pasal 26 ayat 2 |
 | Upah lembur hari kerja | Jam pertama 1,5 kali, berikutnya 2 kali. | UU 27/2026 Pasal 116 |
@@ -77,8 +78,12 @@ Hal yang tidak diatur jelas, dipilih yang tidak merugikan pekerja.
 ### Lembur
 
 - Usulan dihitung per menit, tidak dibulatkan. Kamu boleh menyetujui 0 sampai seluruh menit kerja.
-- Menit yang tidak disetujui tidak dibayar. Aplikasi memberi peringatan.
-- Kelebihan jam mingguan di atas 40 tidak otomatis jadi lembur. Setujui lebih banyak menit kalau memang lembur.
+- Menit yang tidak disetujui tidak dibayar sebagai lembur. Aplikasi memberi peringatan.
+- **Lembur mingguan.** Minggu dihitung Senin sampai Minggu. Menit kerja biasa di hari kerja (paling banyak 7, 8, atau jam hari terpendek) dijumlahkan. Yang lewat 40 jam masuk usulan lembur hari itu, digabung dengan kelebihan hariannya (UU 27/2026 Pasal 115 ayat 2 dan 116 ayat 2).
+- Cuti, sakit, hari istirahat, dan libur resmi tidak ikut dijumlahkan.
+- Keputusan lembur diminta lagi hanya di hari yang usulannya berubah.
+- Hari di periode yang sudah ditutup tetap ikut menjumlah, tetapi angkanya tidak berubah. Kalau periode yang belakangan ditutup duluan, kelebihannya jatuh ke hari yang belum ditutup.
+- Pekerja per jam: menit lembur mingguan tidak dibayar dobel. Menit yang tidak disetujui sebagai lembur tetap dibayar tarif biasa sampai batas jam normal hari itu.
 - Jam lembur di atas tabel pengali dihitung 4 kali.
 - Jam berubah, jadwal berubah, atau libur berubah: keputusan lembur diminta lagi.
 - Per jam: upah sejam lemburnya tarif itu sendiri, tanpa aturan 75%.
@@ -86,8 +91,7 @@ Hal yang tidak diatur jelas, dipilih yang tidak merugikan pekerja.
 ### Gaji
 
 - Bulanan, upah berubah di tengah periode: tiap hari kerja terencana memakai upah hari itu, dibagi jumlah hari kerja terencana sebulan.
-- Pembagi 25 atau 21: upah penuh (sebanding) dikurangi hari tidak dibayar x upah/pembagi, tidak minus, tidak melebihi penuh.
-- **Lantai pembagi tetap.** Aturan "paling sedikit hari dibayar x upah/pembagi" dipakai penuh selama hari dibayar tidak lebih dari selisih (hari kerja periode dikurangi pembagi), dan minimal setara selisih itu sesudahnya. Kalau dipakai apa adanya untuk semua keadaan, potongan pembagi 25 tidak pernah berlaku di bulan 26 hari.
+- Potongan hari tidak masuk untuk bulanan hanya sebanding hari kerja terencana. Angka 25 atau 21 hanya untuk mengubah upah harian menjadi sebulan (lembur dan THR).
 - Sakit selalu dibayar penuh. Aturan penurunan untuk sakit lebih dari 4 bulan tidak dihitung.
 - Cuti bersama yang diliburkan dibayar seperti cuti.
 - Harian dan per jam: pertanyaan "libur resmi tetap dibayar?" wajib dijawab. Berlaku untuk libur di hari kerja pola atau tabel.

@@ -35,8 +35,9 @@ const urutAngka = (a) => [...a].sort((x, y) => x - y);
 
 test('slip acak sama dengan hitungan hari demi hari, kasbon pas, buka lagi memulihkan, periode tertutup beku', async () => {
   let dibuka = 0;
+  let adaMingguan = 0;
   for (let kasus = 0; kasus < 120; kasus += 1) {
-    const pola = ambil([POLA6, POLA5]);
+    const pola = kasus % 2 ? POLA6 : ambil([POLA6, POLA5]);
     const pay = ambil(['bulanan', 'bulanan', 'harian', 'jam']);
     const base = pay === 'bulanan' ? 1000000 + acak(9000000) : pay === 'harian' ? 50000 + acak(300000) : 8000 + acak(40000);
     const fixed = pay === 'bulanan' && acak(2) ? acak(1500000) : 0;
@@ -49,27 +50,51 @@ test('slip acak sama dengan hitungan hari demi hari, kasbon pas, buka lagi memul
     const e = await orang(repo, { pola, pay, base, fixed, daily, holidayPaid, start: awal });
     const label = `kasus ${kasus} ${pay} pola ${pola.days} ${awal}`;
 
+    // sebagian kasus menukar hari kerja lewat tabel, supaya lembur mingguan benar-benar terjadi
+    const tabel = new Map();
+    if (kasus % 2) {
+      for (const day of rentang(awal, akhir)) {
+        if (hariMinggu(day) !== 1 || geser(day, 6) > akhir) continue;
+        const sisa = [0, 1, 2, 3, 4, 5, 6].map((i) => geser(day, i));
+        const pilih = [];
+        while (pilih.length < pola.days) pilih.push(sisa.splice(acak(sisa.length), 1)[0]);
+        for (const d of pilih) await repo.setJadwal(e.id, d, 'P');
+        for (const d of sisa) await repo.setJadwal(e.id, d, '');
+        for (const d of pilih) tabel.set(d, true);
+        for (const d of sisa) tabel.set(d, false);
+      }
+    }
+    let jumlahMinggu = 0;
     let P = 0; let dibayar = 0; let hariHarian = 0; let menitJam = 0; let presensi = 0;
     const lembur = [];
     for (const day of rentang(awal, akhir)) {
       const off = pola.off.includes(hariMinggu(day));
+      const jadwal = tabel.has(day) ? tabel.get(day) : !off;
       const resmi = libur.has(day);
       const pendek = pola.days === 6 && hariMinggu(day) === 6;
       const normal = pola.days === 5 ? 480 : pendek ? 300 : 420;
-      const kind = resmi ? (pendek ? 'pendek' : 'resmi') : off ? 'istirahat' : 'kerja';
-      const terencana = !off && !resmi;
+      const kind = resmi ? (pendek ? 'pendek' : 'resmi') : jadwal ? 'kerja' : 'istirahat';
+      const terencana = jadwal && !resmi;
+      const liburKerja = resmi && (jadwal || !off);
+      if (hariMinggu(day) === 1) jumlahMinggu = 0;
       if (terencana) P += 1;
       let st = '';
-      if (terencana) st = ambil(['hadir', 'hadir', 'hadir', 'hadir', 'sakit', 'alpa', 'izinT', 'izinB', 'cuti']);
-      else if (!off) st = ambil(['hadir', 'libur']); // libur resmi di hari kerja
+      if (terencana && kasus % 2 && acak(40)) st = 'hadir';
+      else if (terencana) st = ambil(['hadir', 'hadir', 'hadir', 'hadir', 'hadir', 'hadir', 'sakit', 'alpa', 'izinT', 'izinB', 'cuti']);
+      else if (jadwal) st = ambil(['hadir', 'libur']); // libur resmi yang dijadwalkan
       else if (!acak(4)) st = 'hadir';
       let ot = 0; let work = 0;
       if (st === 'hadir') {
         const masuk = acak(1440);
-        const lama = 30 + acak(900);
+        const lama = kasus % 2 && acak(40) ? 500 + acak(400) : 30 + acak(900);
         const brk = acak(Math.min(90, lama));
         work = lama - brk;
-        const usul = kind === 'kerja' ? Math.max(0, work - normal) : work;
+        let mingguan = 0;
+        if (kind === 'kerja') {
+          for (let m = 0; m < Math.min(work, normal); m += 1) { jumlahMinggu += 1; if (jumlahMinggu > 2400) mingguan += 1; }
+        }
+        if (mingguan) adaMingguan += 1;
+        const usul = kind === 'kerja' ? Math.max(0, work - normal) + mingguan : work;
         ot = usul ? ambil([usul, usul, 0, acak(usul + 1)]) : 0;
         await hadir(repo, e, day, jamDariMenit(masuk), jamDariMenit(masuk + lama), brk, usul ? ot : undefined);
         presensi += 1;
@@ -77,15 +102,15 @@ test('slip acak sama dengan hitungan hari demi hari, kasbon pas, buka lagi memul
       const bayarHari = !['alpa', 'izinT'].includes(st);
       if (terencana && bayarHari) dibayar += 1;
       if (pay === 'harian') {
-        if (resmi && !off && holidayPaid) hariHarian += 1;
+        if (liburKerja && holidayPaid) hariHarian += 1;
         else if (terencana && bayarHari) hariHarian += 1;
       }
       if (pay === 'jam') {
         const rm = normal; // jam pola: penuh sepanjang jam normal hari itu
         if (st === 'hadir') {
           if (kind === 'kerja') menitJam += Math.max(0, Math.min(work - ot, normal));
-          if (resmi && !off && holidayPaid) menitJam += rm;
-        } else if (resmi && !off && holidayPaid) menitJam += rm;
+          if (liburKerja && holidayPaid) menitJam += rm;
+        } else if (liburKerja && holidayPaid) menitJam += rm;
         else if (terencana && ['sakit', 'cuti', 'izinB'].includes(st)) menitJam += rm;
       }
       if (ot) lembur.push({ kind, ot });
@@ -168,4 +193,5 @@ test('slip acak sama dengan hitungan hari demi hari, kasbon pas, buka lagi memul
     }
   }
   assert.ok(dibuka > 60);
+  assert.ok(adaMingguan > 20, `lembur mingguan hanya muncul ${adaMingguan} kali`);
 });

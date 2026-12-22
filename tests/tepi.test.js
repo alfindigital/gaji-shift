@@ -167,13 +167,7 @@ test('masuk dan berhenti di tengah periode: sebanding hari kerja terencana', asy
   const e = await orang(repo, { base: 2600000, start: '2027-04-16' });
   await isiPenuh(repo, e, '2027-04-16', '2027-04-30');
   assert.equal((await gaji(repo, e, '2027-04-16')).net, 1300000);
-  const hariKerja = [...(await repo.muat()).att.keys()].map((k) => k.split('|')[1]).sort();
   await assert.rejects(repo.simpanKaryawan({ ...e, end: '2027-04-20', endWhy: 'sendiri' }), /di luar masa kerja/);
-  // pembagi 25: masuk 16, alpa 12 dari 13
-  const f = await orang(repo, { base: 2600000, start: '2027-04-16', divisor: 'tetap' });
-  await isiPenuh(repo, f, '2027-04-16', '2027-04-30');
-  for (const d of hariKerja.slice(1)) await tandai(repo, f, d, 'alpa');
-  assert.equal((await gaji(repo, f, '2027-04-16')).net, 104000);
 });
 
 test('periode: tidak tumpang tindih, lompatan diberi tahu, hanya terakhir yang bisa dibuka, dibayar harus dibatalkan dulu', async () => {

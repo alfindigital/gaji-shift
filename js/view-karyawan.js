@@ -32,14 +32,14 @@ const rupiahKeTeks = (n) => (n ? String(n) : '');
 function dariKaryawan(e) {
   return {
     id: e.id, v: e.v, name: e.name, role: e.role, start: e.start, end: e.end, endWhy: e.endWhy, status: e.status, pay: e.pay, freq: e.freq, anchor: String(e.anchor),
-    noOT: e.noOT, holidayPaid: e.pay === 'bulanan' ? '' : e.holidayPaid ? 'ya' : 'tidak', divisor: e.divisor,
+    noOT: e.noOT, holidayPaid: e.pay === 'bulanan' ? '' : e.holidayPaid ? 'ya' : 'tidak',
     pola: { days: String(e.pola.days), off: e.pola.off.map(String), short: String(e.pola.short || 6), shortH: String(e.pola.shortH), in: e.pola.in, out: e.pola.out, brk: String(e.pola.brk) },
     wages: e.wages.map((w) => ({ from: w.from, base: String(w.base), fixed: rupiahKeTeks(w.fixed), daily: rupiahKeTeks(w.daily) })),
     percents: e.percents.map((p) => ({ name: p.name, pct: tulisSeratus(p.bp), cap: rupiahKeTeks(p.cap) })),
   };
 }
 const baru = (today) => ({
-  id: idBaru(), v: 0, name: '', role: '', start: today, end: '', endWhy: '', status: '', pay: '', freq: 'bulanan', anchor: '1', noOT: false, holidayPaid: '', divisor: 'hk',
+  id: idBaru(), v: 0, name: '', role: '', start: today, end: '', endWhy: '', status: '', pay: '', freq: 'bulanan', anchor: '1', noOT: false, holidayPaid: '',
   pola: { days: '6', off: ['7'], short: '6', shortH: '5', in: '08:00', out: '16:00', brk: '60' },
   wages: [{ from: '', base: '', fixed: '', daily: '' }], percents: [],
 });
@@ -106,8 +106,7 @@ export function viewOrang(s, [id]) {
           ? field('Minggu gaji mulai hari', pilih('o-anchor', d, 'anchor', NAMA_HARI.slice(1).map((n, i) => [String(i + 1), n])))
           : field('Periode gaji mulai tanggal', teks('o-anchor', d, 'anchor', { inputmode: 'numeric' }), 'Contoh 26 artinya tanggal 26 sampai 25. Tanggal 29 sampai 31 di bulan yang pendek memakai hari terakhirnya.'),
         d.pay && !bulanan ? h('div', { class: 'field' }, h('p', { class: 'label' }, 'Libur resmi tetap dibayar? (wajib dijawab)'), radio('o-libur', d, 'holidayPaid', [['ya', 'Ya, dibayar'], ['tidak', 'Tidak dibayar']]),
-          hint('Berlaku untuk libur resmi yang jatuh di hari yang semestinya kerja.')) : null,
-        bulanan ? h('div', { class: 'field' }, h('p', { class: 'label' }, 'Potongan per hari tidak masuk dibagi'), radio('o-divisor', d, 'divisor', [['hk', 'Jumlah hari kerja di periode itu'], ['tetap', `Angka tetap ${enam ? 25 : 21}`]])) : null),
+          hint('Berlaku untuk libur resmi yang jatuh di hari yang semestinya kerja.')) : null),
       h('fieldset', {}, h('legend', {}, 'Upah dan tanggal berlakunya'),
         hint('Naik upah: tambah baris baru dengan tanggal mulai berlaku. Jangan menimpa yang lama. Periode yang sudah ditutup tidak berubah.'),
         d.wages.map((w, i) => h('div', { class: 'upah' },
