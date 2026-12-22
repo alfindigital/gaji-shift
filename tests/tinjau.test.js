@@ -243,6 +243,16 @@ test('14. angka dan tanggal di cetakan tidak terpotong ke baris lain', () => {
   assert.match(cetak, /\.p-daftar[^{]*\{[^}]*overflow-wrap: normal/);
 });
 
+// Batas waktu diukur terhadap kerja acuan di mesin yang sama, supaya mesin yang sedang sibuk tidak menggagalkan tes.
+const waktuCpu = (fn) => { const c = process.cpuUsage(); fn(); const u = process.cpuUsage(c); return (u.user + u.system) / 1000; };
+const acuan = () => {
+  const m = new Map();
+  for (let i = 0; i < 300000; i += 1) {
+    const k = `e${i % 100}|${new Date(1e12 + (i % 3000) * 86400000).toISOString().slice(0, 10)}`;
+    m.set(k, (m.get(k) || 0) + 1);
+  }
+};
+
 test('15. pulihkan menulis berkelompok, dan usulan lembur pada data besar cepat', async () => {
   const { db, repo } = await siapkan('2027-12-31', '23:00');
   const ids = [];
@@ -255,11 +265,12 @@ test('15. pulihkan menulis berkelompok, dan usulan lembur pada data besar cepat'
   }
   db.data.get('kv').set('rev', { k: 'rev', v: 9999 });
   const s = await repo.muat();
-  const t = performance.now();
-  const n = H.menunggu(s, '2027-12-31').lembur.length;
-  const ms = performance.now() - t;
+  let n = 0;
+  const ms = waktuCpu(() => { n = H.menunggu(s, '2027-12-31').lembur.length; });
+  const rasio = ms / waktuCpu(acuan);
   assert.ok(n > 0);
-  assert.ok(ms < 1500, `menunggu ${Math.round(ms)} ms untuk ${s.att.size} catatan`);
+  // kode lama (hitung ulang minggu per hari) sekitar 7 kali acuan, kode sekarang sekitar 2
+  assert.ok(rasio < 4, `menunggu ${Math.round(ms)} ms, ${rasio.toFixed(1)} kali acuan, untuk ${s.att.size} catatan`);
   const file = await repo.cadangan();
   db.writes = 0;
   db.banyak = 0;
