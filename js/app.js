@@ -1,5 +1,5 @@
 // Kerangka aplikasi: rute, spanduk, mulai.
-import { h, fill, button, link, judul } from './ui.js';
+import { h, fill, button, link, judul, tandaSibuk, gambarDulu } from './ui.js';
 import { app, hooks, buka, tema, aksi, tutupContoh, simpanIsian, samarkah, setSamar } from './ctx.js';
 import { perluCadangan } from './repo.js';
 import { BATAS } from './skema.js';
@@ -35,12 +35,15 @@ async function render() {
   let content, s;
   try {
     s = await app.repo.muat();
+    // data besar: menyusun halaman bisa lama, beri tanda dulu
+    if (s.att.size > 20000) { tandaSibuk(true); await gambarDulu(); }
     content = view ? view(s, args) : [judul('Halaman tidak ada'), link('Ke Hari Ini', '#/', 'btn--primary')];
   } catch (err) {
     console.warn(err);
     content = [judul('Halaman ini gagal ditampilkan'), h('p', {}, 'Datamu tidak diubah. Muat ulang halaman. Jangan hapus data situs.'), link('Buka Data', '#/data', 'btn--primary')];
   }
   if (giliran !== urutan) return;
+  tandaSibuk(false);
   tertunda = false;
   const first = currentHash === null;
   const moved = currentHash !== hash;

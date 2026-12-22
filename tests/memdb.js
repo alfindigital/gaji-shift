@@ -8,6 +8,7 @@ export function memDb() {
   const db = {
     data,
     writes: 0,
+    banyak: 0,
     failAt: 0,
     failCommit: false,
     arm(n) { db.writes = 0; db.failAt = n; },
@@ -33,6 +34,7 @@ export function memDb() {
           },
           put: async (s, v) => tulis(s, key(s, v), v),
           del: async (s, k) => tulis(s, k, undefined),
+          putMany: async (s, rows) => { db.banyak += 1; for (const v of rows) tulis(s, key(s, v), v); },
           clear: async (s) => { for (const k of [...data.get(s).keys()]) tulis(s, k, undefined); },
           all: async (s) => structuredClone([...data.get(s).values()]),
         };

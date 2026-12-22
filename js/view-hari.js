@@ -1,8 +1,9 @@
 // Hari Ini, tampilan bulan per karyawan, dan usulan lembur yang menunggu.
+import { Ditolak } from './galat.js';
 import { h, button, link, hint, note, peringatan, actions, judul, section, field, teks, radio, dialog, waktu, cekLengkap } from './ui.js';
 import { app, aksi, dalamDialog, draf, buangDraf } from './ctx.js';
 import { geser, tulisHari, tulisHariPanjang, tulisBulan, tulisMenit, hariMinggu, akhirBulan, tambahBulan, menit, NAMA_HARI } from './tanggal.js';
-import { kunciHari, rencana, infoHari, bekerjaPada, periodeMemuat, periodeKaryawan, telatMenit, tahunSiap } from './hitung.js';
+import { kunciHari, rencana, infoHari, bekerjaPada, periodeMemuat, periodeKaryawan, telatMenit, tahunSiap, semalamTerbuka, menunggu as menungguData } from './hitung.js';
 import { STATUS_HADIR } from './skema.js';
 import { tingkatLembur } from './aturan.js';
 
@@ -75,7 +76,7 @@ export function dialogLembur(s, emp, day) {
     hint('Lembur perlu persetujuan pekerja dan perintah tertulis atau digital.')),
   [['Simpan', () => {
     const t = d.min.trim();
-    if (!/^\d+$/.test(t)) throw new Error('Isi menit lembur dengan angka, boleh 0.');
+    if (!/^\d+$/.test(t)) throw new Ditolak('Isi menit lembur dengan angka, boleh 0.');
     return simpan(Number(t));
   }]]);
 }
@@ -91,6 +92,7 @@ function kartu(s, emp, day, today) {
   const terkunci = periodeMemuat(s, emp.id, day);
   const telat = att ? telatMenit(att, plan) : 0;
   const tombol = [];
+  if (info.usang) tombol.push(h('p', { class: 'problem' }, 'Dicatat libur, padahal sekarang hari kerja. Isi ulang.'));
   if (!terkunci) {
     if (!att) tombol.push(button('Masuk', () => aksi(() => app.repo.masuk(emp.id, day), `${emp.name} masuk.`), 'btn--primary btn--besar', { id: `masuk-${kunciId}`, 'aria-label': `Masuk ${emp.name}` }));
     else if (att.st === 'hadir' && !att.out) tombol.push(button('Pulang', () => aksi(() => app.repo.pulang(emp.id, day), `${emp.name} pulang.`), 'btn--primary btn--besar', { id: `pulang-${kunciId}`, 'aria-label': `Pulang ${emp.name}` }));
@@ -109,23 +111,7 @@ function kartu(s, emp, day, today) {
     actions(tombol));
 }
 
-// Hadir yang lupa dicatat pulang, dan usulan lembur yang belum diputuskan.
-export function menunggu(s) {
-  const akhir = new Map();
-  for (const c of s.closed.values()) akhir.set(c.emp, [...(akhir.get(c.emp) || []), c]);
-  const lembur = [];
-  const lupa = [];
-  const kemarin = geser(app.repo.hariIni(), -1);
-  for (const a of s.att.values()) {
-    if (a.st !== 'hadir' || akhir.get(a.emp)?.some((c) => c.from <= a.day && a.day <= c.to)) continue;
-    const emp = s.emp.get(a.emp);
-    if (!emp || !bekerjaPada(emp, a.day)) continue;
-    if (!a.out) { if (a.day < kemarin) lupa.push({ emp, day: a.day }); continue; }
-    if (infoHari(s, emp, a.day).putus) lembur.push({ emp, day: a.day });
-  }
-  const urut = (x, y) => (x.day + x.emp.name < y.day + y.emp.name ? -1 : 1);
-  return { lembur: lembur.sort(urut), lupa: lupa.sort(urut) };
-}
+export const menunggu = (s) => menungguData(s, app.repo.hariIni());
 
 export function viewHari(s) {
   const today = app.repo.hariIni();
@@ -145,7 +131,7 @@ export function viewHari(s) {
   for (const emp of emps) {
     const semalam = s.att.get(kunciHari(emp.id, kemarin));
     const p0 = rencana(s, emp, kemarin);
-    const malam = bekerjaPada(emp, kemarin) && ((semalam?.st === 'hadir' && !semalam.out && (kini < menit(semalam.in)))
+    const malam = bekerjaPada(emp, kemarin) && (semalamTerbuka(semalam, p0, kini)
       || (!semalam && p0.wajibIsi && p0.end < p0.start && kini <= menit(p0.end) && !periodeMemuat(s, emp.id, kemarin)));
     if (malam) kartuHari.push(kartu(s, emp, kemarin, today));
     if (!bekerjaPada(emp, today)) continue;
@@ -184,7 +170,7 @@ export function viewBulan(s, [empId, ym]) {
       : att.st !== 'hadir' ? STATUS_HADIR[att.st] : `${att.in} - ${att.out || 'belum pulang'}${att.inEdit || att.outEdit ? ' (diubah)' : ''}`;
     rows.push(h('li', { class: plan.dijadwalkan ? '' : 'redup' },
       h('div', {}, h('b', {}, `${NAMA_HARI[hariMinggu(day)].slice(0, 3)} ${Number(day.slice(8))}`), ' ', chipShift(plan), ' ', tandaLibur(plan)),
-      h('div', {}, ket, info.diputus ? `, lembur ${tulisMenit(att.ot.min)}` : ''),
+      h('div', {}, ket, info.usang ? h('b', { class: 'kosong' }, ' Sekarang hari kerja, isi ulang') : null, info.diputus ? `, lembur ${tulisMenit(att.ot.min)}` : ''),
       h('div', { class: 'actions' },
         terkunci ? h('span', { class: 'hint' }, 'Gaji ditutup') : [
           info.putus ? button('Lembur?', () => dialogLembur(s, emp, day), 'btn--small btn--primary', { id: `l-${day}`, 'aria-label': `Putuskan lembur ${tulisHari(day)}` }) : null,

@@ -1,5 +1,6 @@
 // Cadangan, hari libur, aturan, ekspor, dan dasar aturan.
-import { h, button, link, hint, note, peringatan, actions, judul, section, field, teks, pilih, centang, dialog, waktu, cekLengkap, unduh } from './ui.js';
+import { Ditolak } from './galat.js';
+import { h, button, link, hint, note, peringatan, actions, judul, section, field, teks, pilih, centang, dialog, waktu, cekLengkap, unduh, tandaSibuk, gambarDulu } from './ui.js';
 import { app, aksi, dalamDialog, draf, buangDraf, buangSemuaIsian, mulaiContoh, tutupContoh, tema } from './ctx.js';
 import { tulisHariPanjang, tulisHari } from './tanggal.js';
 import { namaBerkas } from './teks.js';
@@ -8,7 +9,10 @@ import { DASAR, CUTI_BERSAMA_2027, DIPERIKSA } from './aturan.js';
 import { csvHadir, csvLembur, csvRekap, csvKasbon } from './ekspor.js';
 
 export async function unduhCadangan() {
-  const file = await app.repo.cadangan();
+  tandaSibuk(true);
+  await gambarDulu();
+  let file;
+  try { file = await app.repo.cadangan(); } finally { tandaSibuk(false); }
   unduh(namaBerkas(app.contoh ? 'contoh-cadangan' : 'cadangan', app.repo.hariIni(), 'json'), JSON.stringify(file), 'application/json');
 }
 
@@ -18,14 +22,18 @@ async function pilihBerkas(input) {
   if (!f) return;
   let obj;
   let p;
+  tandaSibuk(true);
+  await gambarDulu();
   try {
-    if (f.size > BATAS.berkas) throw new Error('Berkas terlalu besar.');
+    if (f.size > BATAS.berkas) throw new Ditolak('Berkas terlalu besar.');
     obj = JSON.parse(await f.text());
     p = app.repo.periksaCadangan(obj);
   } catch (err) {
+    tandaSibuk(false);
     dialog('Berkas tidak bisa dipakai', h('p', {}, err instanceof SyntaxError ? 'Isi berkas rusak atau terpotong.' : err.message), [], 'Mengerti');
     return;
   }
+  tandaSibuk(false);
   const rusakLama = obj.rusak?.length || 0;
   dialog('Pulihkan cadangan?', h('div', {},
     h('p', {}, `Berkas berisi ${p.jumlah.emp} karyawan, ${p.jumlah.att} catatan hadir, ${p.jumlah.closed} periode tertutup, ${p.jumlah.kasbon} kasbon, ${p.jumlah.thr} daftar THR.`),

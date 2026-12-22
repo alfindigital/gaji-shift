@@ -1,9 +1,10 @@
 // Daftar THR per hari raya.
+import { Ditolak } from './galat.js';
 import { h, button, link, hint, note, peringatan, actions, judul, section, field, teks, dialog, waktu, cekLengkap, cetak } from './ui.js';
 import { app, aksi, dalamDialog, draf, buangDraf, idBaru, rp, samar } from './ctx.js';
 import { tulisHari, tulisBulan } from './tanggal.js';
 import { bacaRupiah, rupiah } from './uang.js';
-import { hitungThr, batasBayar } from './thr.js';
+import { hitungThr, batasBayar, calonThr, thrLain } from './thr.js';
 import { STATUS_KERJA } from './skema.js';
 import { subGaji, isianUang, wajibRupiah, dialogBayar } from './view-gaji.js';
 import { slipThr, teksThr, dialogSalin } from './cetak.js';
@@ -44,15 +45,15 @@ function dialogAnggota(s, t, emp) {
     h('p', {}, samar(h_.alasan)),
     perlu.length ? [h('p', {}, 'Upah yang diterima di bulan yang datanya belum lengkap di aplikasi (isi 0 hanya kalau memang tidak menerima apa-apa):'),
       perlu.map((x) => field(`${tulisBulan(x.ym)}${x.sebagian ? ` (di aplikasi baru ${rp(x.sebagian)})` : ''}`, isianUang(`th-${x.ym}`, d.hist, x.ym)))] : null,
-    field(`Masa kerja dalam bulan (hitungan ${h_.hitungBulan})`, teks('th-months', d, 'months', { inputmode: 'numeric' }), 'Kosongkan untuk ikut hitungan. Hanya bisa dinaikkan, paling banyak 12.'),
+    field(`Masa kerja dalam bulan (hitungan ${h_.hitungBulan}, dipakai paling banyak 12)`, teks('th-months', d, 'months', { inputmode: 'numeric' }), 'Kosongkan untuk ikut hitungan. Hanya bisa dinaikkan, paling banyak 12.'),
     field('Jumlah THR (Rp)', isianUang('th-amount', d, 'amount'), 'Kosongkan untuk ikut hitungan. Hanya bisa dinaikkan, misalnya karena perjanjian atau kebiasaan memberi lebih.')),
   [['Simpan', () => dalamDialog(async () => {
     const months = d.months.trim() === '' ? 0 : /^\d{1,2}$/.test(d.months.trim()) ? Number(d.months) : NaN;
-    if (Number.isNaN(months)) throw new Error('Angka bulan belum benar.');
+    if (Number.isNaN(months)) throw new Ditolak('Angka bulan belum benar.');
     const hist = {};
     for (const [k, v] of Object.entries(d.hist)) if (String(v).trim() !== '') hist[k] = wajibRupiah(v, `Upah ${tulisBulan(k)}`);
     const amount = d.amount.trim() === '' ? 0 : bacaRupiah(d.amount);
-    if (amount === null) throw new Error('Jumlah THR belum benar.');
+    if (amount === null) throw new Ditolak('Jumlah THR belum benar.');
     await app.repo.anggotaThr(t.id, t.v, emp.id, { months, amount, hist });
   }, 'Tersimpan.')]]);
 }
@@ -82,7 +83,7 @@ export function viewThrDaftar(s, [id]) {
 
   const rows = app.repo.barisThr(s, t);
   const total = rows.reduce((a, r) => a + r.amount, 0);
-  const calon = [...s.emp.values()].filter((e) => !e.arch || t.members[e.id]).sort((a, b) => a.name.localeCompare(b.name, 'id'));
+  const calon = calonThr(s, t);
   return [
     ...kepala, telat,
     h('ul', { class: 'daftar' }, calon.map((e) => {
@@ -94,7 +95,8 @@ export function viewThrDaftar(s, [id]) {
         h('label', { class: 'centang' }, input, h('span', {}, h('b', {}, e.name), ` ${STATUS_KERJA[e.status].toLowerCase()}`)),
         h('div', { class: 'thr-ket' },
           h('p', { class: x.wajib ? 'hint' : 'problem' }, x.wajib ? x.alasan : `Tidak wajib. ${x.alasan}${ikut ? ' Karena dicentang, dicatat sebagai pemberian sukarela.' : ''}`),
-          x.kurang.length ? h('p', { class: 'problem' }, `Upah ${x.kurang.length} bulan belum ada datanya. Isi dulu lewat Ubah.`) : h('p', {}, `${x.months} bulan: ${rp(x.amount)}`, h('small', {}, ` ${samar(x.dasar)}${x.amount > x.hitung ? `, dinaikkan dari ${rupiah(x.hitung)}` : ''}`))),
+          x.kurang.length ? h('p', { class: 'problem' }, `Upah ${x.kurang.length} bulan belum ada datanya. Isi dulu lewat Ubah.`) : h('p', {}, `${x.months} bulan${x.hitungBulan > x.months ? ` (masa kerja ${x.hitungBulan} bulan)` : ''}: ${rp(x.amount)}`, h('small', {}, ` ${samar(x.dasar)}${x.amount > x.hitung ? `, dinaikkan dari ${rp(x.hitung)}` : ''}`)),
+          thrLain(s, t, e.id) ? h('p', { class: 'problem' }, `Sudah dapat THR di daftar ${thrLain(s, t, e.id).name}.`) : null),
         ikut ? button('Ubah', () => dialogAnggota(s, t, e), 'btn--small', { id: `ua-${e.id}`, 'aria-label': `Ubah THR ${e.name}` }) : null);
     })),
     h('p', { class: 'besar' }, `${rows.length} orang, jumlah ${rp(total)}`),
@@ -102,7 +104,6 @@ export function viewThrDaftar(s, [id]) {
     actions(
       button('Tutup daftar', () => dialog('Tutup daftar THR', h('p', {}, `${rows.length} orang, jumlah ${rp(total)}. Sesudah ditutup angkanya tidak berubah walau upah diubah.`), [['Tutup', () => dalamDialog(() => app.repo.tutupThr(t.id, t.v, total), 'Daftar THR ditutup.')]]), 'btn--primary', { id: 'thr-tutup', disabled: rows.length ? null : true }),
       button('Hapus daftar', () => dialog('Hapus daftar ini?', h('p', {}, 'Daftar yang belum ditutup akan dibuang.'), [['Hapus', () => dalamDialog(async () => { await app.repo.hapusThr(t.id, t.v); location.hash = '#/thr'; }), 'btn--bahaya']]), '', { id: 'thr-hapus' })),
-    section(null, hint('Kalau satu orang sudah dapat THR di daftar lain pada tahun yang sama, periksa lagi: THR diberikan sekali setahun sesuai hari raya masing-masing.'),
-      [...s.thr.values()].filter((o) => o.id !== t.id && o.day.slice(0, 4) === t.day.slice(0, 4)).flatMap((o) => rows.filter((r) => o.members[r.emp.id]).map((r) => peringatan(`${r.emp.name} juga ada di daftar ${o.name}.`)))),
+    section(null, hint('THR diberikan sekali setahun per orang. Daftar lain yang sudah ditutup dalam jarak kurang dari 330 hari menahan penutupan.')),
   ];
 }

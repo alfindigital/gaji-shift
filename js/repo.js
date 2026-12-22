@@ -1,17 +1,17 @@
 // Semua operasi. Tiap perubahan satu transaksi dan diperiksa terhadap isi terbaru di dalam transaksi itu,
 // jadi dua tab tidak bisa saling menimpa diam-diam.
-import { hariDari, jamDari, hariSah, jamSah, geser, panjang, menit, tulisHari, rentang, senin, hariMinggu } from './tanggal.js';
+import { Ditolak, tolak } from './galat.js';
+import { hariDari, jamDari, hariSah, jamSah, geser, panjang, menit, tulisHari, rentang, senin, hariMinggu, selisih } from './tanggal.js';
 import { uangSah, rupiah, MAKS } from './uang.js';
 import { rapikan } from './teks.js';
 import {
   kunciHari, petaLibur, LIBUR_KOSONG, rencana, infoHari, hitungGaji, bekukan, periodeMemuat, periodeKaryawan, sisaKasbon,
-  bekerjaPada, rentangPeriode, hariTerlompat, JENIS_POTONGAN, PERLU_SETUJU,
+  bekerjaPada, masukBesoknya, rentangPeriode, hariTerlompat, JENIS_POTONGAN, PERLU_SETUJU,
 } from './hitung.js';
-import { hitungThr } from './thr.js';
+import { hitungThr, thrLain } from './thr.js';
 import { STORES, KV, BATAS, APP, VERSI_CADANGAN, sah, lepaskanYatim } from './skema.js';
 
-export class Ditolak extends Error {}
-export const tolak = (pesan) => { throw new Ditolak(pesan); };
+export { Ditolak, tolak };
 export function idBaru() {
   const b = crypto.getRandomValues(new Uint8Array(12));
   return Array.from(b, (x) => x.toString(16).padStart(2, '0')).join('');
@@ -34,9 +34,10 @@ export function createRepo({ db, now = Date.now, newId = idBaru, onChange = () =
     const rev = (await t.get('kv', 'rev'))?.v || 0;
     if (cache && cache.rev === rev) return cache;
     const s = { rev, rusak: [], kv: {} };
+    const semua = await Promise.all(STORES.map((store) => t.all(store)));
     for (const store of STORES) {
       s[store] = new Map();
-      for (const row of await t.all(store)) {
+      for (const row of semua.shift()) {
         if (sah(store, row)) s[store].set(row.id, row); else s.rusak.push({ store, row });
       }
     }
@@ -59,13 +60,23 @@ export function createRepo({ db, now = Date.now, newId = idBaru, onChange = () =
     const out = await db.tx('readwrite', async (t) => {
       const s = await muat(t);
       lama = s.rev;
+      const selBaru = new Set();
       const w = {
         put: async (store, v) => {
+          if (store === 'sched' && !s.sched.has(v.id)) {
+            selBaru.add(v.id);
+            if (s.sched.size + selBaru.size > BATAS.jadwal) tolak('Jadwal sudah penuh. Unduh cadangan dulu.');
+          }
           if (store !== 'kv' && !sah(store, v)) tolak('Isian belum benar.');
           await t.put(store, v); patch.push([store, v.id ?? v.k, v]);
         },
         del: async (store, k) => { await t.del(store, k); patch.push([store, k, undefined]); },
         clear: async (store) => { await t.clear(store); ulang = true; },
+        // banyak baris sekaligus (pulihkan): isinya dibaca ulang sesudahnya
+        putMany: async (store, rows) => {
+          if (rows.some((v) => !sah(store, v))) tolak('Isian belum benar.');
+          await t.putMany(store, rows); ulang = true;
+        },
       };
       const r = await fn(w, s);
       if (!r?.tetap) await t.put('kv', { k: 'rev', v: s.rev + 1 });
@@ -158,6 +169,14 @@ export function createRepo({ db, now = Date.now, newId = idBaru, onChange = () =
       }
       if (emp.wages.some((w) => lama.wages.some((o) => o.base === w.base))) tolak('Cara upah diganti, tetapi ada angka upah lama. Isi ulang semua baris upah dengan satuan yang baru.');
     }
+    // Hari kerja di periode yang sudah ditutup tidak boleh bertambah atau berkurang: tidak akan pernah dibayar ulang.
+    if (lama && (lama.start !== emp.start || lama.end !== emp.end)) {
+      for (const c of periodeKaryawan(s, emp.id)) {
+        for (const d of rentang(c.from, c.to)) {
+          if (bekerjaPada(lama, d) !== bekerjaPada(emp, d)) tolak(`Gaji ${tulisHari(c.from)} sampai ${tulisHari(c.to)} sudah ditutup, dan masa kerja yang baru mengubah hari di dalamnya (${tulisHari(d)}). Buka lagi periode itu dulu, mulai dari yang terakhir.`);
+        }
+      }
+    }
     for (const a of s.att.values()) {
       if (a.emp === emp.id && !bekerjaPada(emp, a.day) && !periodeMemuat(s, emp.id, a.day)) tolak(`Ada catatan hadir tanggal ${tulisHari(a.day)} di luar masa kerja yang baru. Catatan itu akan hilang dari gaji. Hapus dulu catatannya kalau memang salah.`);
     }
@@ -176,18 +195,17 @@ export function createRepo({ db, now = Date.now, newId = idBaru, onChange = () =
   }
 
   // ---------- gaji ----------
-  function draftBaru(s, emp, from) {
-    const id = kunciHari(emp.id, from);
-    const d = s.draft.get(id);
-    return d ? structuredClone(d) : { id, v: 0, emp: emp.id, from, extra: [], cuts: [], kasbon: {} };
-  }
+  // Baris tambahan disimpan per karyawan; acuannya tengah periode tempat ia dibuat.
   async function ubahDraft(empId, from, fn) {
     return tulis(async (w, s) => {
       const emp = karyawan(s, empId);
       tanggal(from, 'Awal periode');
       terkunci(s, emp, from);
-      const d = draftBaru(s, emp, from);
-      if (fn(d, s, emp) === false) return { tetap: true };
+      const range = rentangPeriode(s, emp, from);
+      const d = s.draft.has(emp.id) ? structuredClone(s.draft.get(emp.id)) : { id: emp.id, v: 0, emp: emp.id, extra: [], cuts: [], kasbon: [] };
+      const di = (x) => x.day >= range.from && x.day <= range.to;
+      const day = geser(range.from, Math.floor(selisih(range.from, range.to) / 2));
+      if (fn(d, s, { day, di }) === false) return { tetap: true };
       d.v += 1;
       await w.put('draft', d);
       return { hasil: d };
@@ -321,9 +339,10 @@ export function createRepo({ db, now = Date.now, newId = idBaru, onChange = () =
       const out = jamKini();
       if (out === a.in) tolak('Jam masuknya baru saja dicatat. Tunggu sebentar untuk mencatat pulang.');
       if (day === today && menit(out) < menit(a.in)) tolak('Jam pulang lebih awal dari jam masuk. Periksa jam perangkat.');
-      if (day !== today && menit(out) > menit(a.in)) tolak('Sudah lebih dari 24 jam sejak masuk. Isi jam pulang lewat tampilan bulan.');
-      const lama = panjang(a.in, out);
       const plan = rencana(s, emp, day);
+      const besok = day !== today && masukBesoknya(plan, a.in);
+      if (day !== today && (besok ? menit(out) < menit(a.in) : menit(out) > menit(a.in))) tolak('Sudah lebih dari 24 jam sejak masuk. Isi jam pulang lewat tampilan bulan.');
+      const lama = panjang(a.in, out);
       // istirahat bawaan hanya dipotong kalau kerjanya lebih dari 4 jam
       const brk = lama > 240 && plan.brk < lama ? plan.brk : 0;
       await w.put('att', { ...a, v: a.v + 1, out, brk, ot: null });
@@ -358,7 +377,7 @@ export function createRepo({ db, now = Date.now, newId = idBaru, onChange = () =
         } else brk = 0;
         const kini = jamKini();
         if (day === today && (masukNya > kini || (pulangNya && (pulangNya > kini || pulangNya < masukNya)))) tolak('Jam yang belum terjadi tidak bisa dicatat.');
-        if (day === geser(today, -1) && pulangNya && pulangNya < masukNya && pulangNya > kini) tolak('Jam pulang itu belum terjadi.');
+        if (day === geser(today, -1) && pulangNya && (pulangNya < masukNya || masukBesoknya(plan, masukNya)) && pulangNya > kini) tolak('Jam pulang itu belum terjadi.');
       }
       const sama = lama && lama.st === st && lama.in === masukNya && lama.out === pulangNya && lama.brk === brk;
       if (sama) return { tetap: true };
@@ -449,18 +468,18 @@ export function createRepo({ db, now = Date.now, newId = idBaru, onChange = () =
     }),
 
     // ---------- baris gaji ----------
-    tambahBaris: (empId, from, b) => ubahDraft(empId, from, (d) => {
+    tambahBaris: (empId, from, b) => ubahDraft(empId, from, (d, s, { day }) => {
       if ([...d.extra, ...d.cuts].some((x) => x.id === b.id)) return false;
       const name = rapikan(b.name, 60) || tolak('Nama barisnya belum diisi.');
       if (b.type === 'borongan') {
         const qty = Number.isInteger(b.qty) && b.qty > 0 && b.qty <= 999999999 ? b.qty : tolak('Jumlah borongan belum benar (paling banyak dua angka di belakang koma).');
         const rate = uang(b.rate, 'Tarif borongan', 1);
         if ((qty / 100) * rate > MAKS) tolak('Hasil borongannya terlalu besar.');
-        d.extra.push({ id: b.id, type: 'borongan', name, qty, rate });
-      } else if (b.type === 'bonus' || b.type === 'komisi') d.extra.push({ id: b.id, type: b.type, name, amount: uang(b.amount, 'Jumlah', 1) });
+        d.extra.push({ id: b.id, day, type: 'borongan', name, qty, rate });
+      } else if (b.type === 'bonus' || b.type === 'komisi') d.extra.push({ id: b.id, day, type: b.type, name, amount: uang(b.amount, 'Jumlah', 1) });
       else if (Object.hasOwn(JENIS_POTONGAN, b.type)) {
         if (PERLU_SETUJU[b.type] && !b.ok) tolak(`Centang dulu: ${PERLU_SETUJU[b.type]}.`);
-        d.cuts.push({ id: b.id, kind: b.type, name, amount: uang(b.amount, 'Jumlah potongan', 1) });
+        d.cuts.push({ id: b.id, day, kind: b.type, name, amount: uang(b.amount, 'Jumlah potongan', 1) });
       } else tolak('Pilih jenis barisnya.');
       return true;
     }),
@@ -468,15 +487,15 @@ export function createRepo({ db, now = Date.now, newId = idBaru, onChange = () =
       d.extra = d.extra.filter((x) => x.id !== id);
       d.cuts = d.cuts.filter((x) => x.id !== id);
     }),
-    aturCicilan: (empId, from, kid, amount) => ubahDraft(empId, from, (d, s) => {
+    aturCicilan: (empId, from, kid, amount) => ubahDraft(empId, from, (d, s, { day, di }) => {
       const k = s.kasbon.get(kid) || tolak('Kasbon ini sudah tidak ada.');
-      if (amount === null) delete d.kasbon[kid];
-      else {
+      if (amount !== null) {
         const biasa = Math.min(k.inst, sisaKasbon(s, k));
         uang(amount, 'Potongan kasbon');
         if (amount > biasa) tolak(`Potongan kasbon gajian ini hanya bisa diturunkan, paling banyak ${rupiah(biasa)}.`);
-        d.kasbon[kid] = amount;
       }
+      d.kasbon = d.kasbon.filter((x) => x.id !== kid || !di(x));
+      if (amount !== null) d.kasbon.push({ id: kid, day, amount });
     }),
 
     // lihat: angka bersih yang dilihat pengguna. Kalau hitungan sekarang beda, tidak ditutup.
@@ -527,7 +546,7 @@ export function createRepo({ db, now = Date.now, newId = idBaru, onChange = () =
       else {
         const dasar = hitungThr(s, emp, t.day, {});
         const months = isi.months || 0;
-        if (months && (!Number.isInteger(months) || months > 12 || months < dasar.hitungBulan)) tolak(`Angka bulan hanya bisa dinaikkan: paling sedikit ${dasar.hitungBulan}, paling banyak 12.`);
+        if (months && (!Number.isInteger(months) || months > 12 || months < Math.min(12, dasar.hitungBulan))) tolak(`Angka bulan hanya bisa dinaikkan: paling sedikit ${Math.min(12, dasar.hitungBulan)}, paling banyak 12.`);
         const hist = isi.hist || {};
         for (const x of Object.values(hist)) uang(x, 'Upah bulan itu');
         const baru = { months: months > dasar.hitungBulan ? months : 0, amount: 0, hist };
@@ -554,6 +573,8 @@ export function createRepo({ db, now = Date.now, newId = idBaru, onChange = () =
       if (!rows.length) tolak('Belum ada yang dicentang.');
       for (const r of rows) {
         if (r.kurang.length) tolak(`${r.emp.name}: upah ${r.kurang.length} bulan belum diisi.`);
+        const lain = thrLain(s, t, r.emp.id);
+        if (lain) tolak(`${r.emp.name} sudah dapat THR di daftar ${lain.name} (${tulisHari(lain.day)}). THR diberikan sekali setahun per orang: keluarkan dari daftar ini.`);
         if (!r.amount) tolak(`${r.emp.name}: jumlahnya Rp 0. ${r.alasan} Keluarkan dari daftar.`);
       }
       if (rows.reduce((a, r) => a + r.amount, 0) !== lihat) tolak('Angkanya berubah sejak tadi. Periksa lagi.');
@@ -643,7 +664,7 @@ export function createRepo({ db, now = Date.now, newId = idBaru, onChange = () =
       const p = api.periksaCadangan(obj);
       for (const store of STORES) {
         await w.clear(store);
-        for (const row of p.data[store].values()) await w.put(store, row);
+        await w.putMany(store, [...p.data[store].values()]);
       }
       await w.clear('kv');
       for (const [k, v] of Object.entries(p.kv)) await w.put('kv', { k, v });

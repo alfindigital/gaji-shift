@@ -1,4 +1,5 @@
 // Daftar karyawan dan formulirnya.
+import { Ditolak } from './galat.js';
 import { h, button, link, hint, note, peringatan, actions, judul, section, field, teks, pilih, radio, centang, dialog, waktu, cekLengkap } from './ui.js';
 import { app, aksi, dalamDialog, draf, buangDraf, gantiDraf, idBaru, rp, samarkah } from './ctx.js';
 import { tulisHari, NAMA_HARI } from './tanggal.js';
@@ -49,7 +50,7 @@ function susun(d) {
   const uang = (t, label, kosongNol) => {
     if (kosongNol && String(t).trim() === '') return 0;
     const n = bacaRupiah(t);
-    if (n === null) throw new Error(`${label} belum benar. Contoh: 150000 atau 150.000.`);
+    if (n === null) throw new Ditolak(`${label} belum benar. Contoh: 150000 atau 150.000.`);
     return n;
   };
   return {
@@ -60,7 +61,7 @@ function susun(d) {
     })),
     percents: d.percents.filter((p) => p.name.trim() || String(p.pct).trim() || String(p.cap).trim()).map((p) => {
       const bp = bacaSeratus(p.pct);
-      if (bp === null) throw new Error('Persen potongan belum benar. Contoh: 1 atau 0,5.');
+      if (bp === null) throw new Ditolak('Persen potongan belum benar. Contoh: 1 atau 0,5.');
       return { name: p.name, bp, cap: uang(p.cap, 'Batas upah', true) };
     }),
   };
@@ -135,7 +136,7 @@ export function viewOrang(s, [id]) {
         pendek ? hint(`Di ${NAMA_HARI[Number(d.pola.short)]} jam pola selesai ${pendek.end}.`) : null),
       h('fieldset', {}, h('legend', {}, 'Lembur'),
         centang('o-noot', 'Tidak mendapat upah lembur', d.noOT, (v) => { d.noOT = v; gambar(); }),
-        d.noOT ? peringatan('Hanya boleh untuk golongan jabatan tertentu (pemikir, perencana, pengendali, upah lebih tinggi) yang DIATUR TERTULIS di perjanjian kerja, peraturan perusahaan, atau perjanjian kerja bersama. Kalau tidak tertulis, lembur tetap wajib dibayar (PP 35/2021 Pasal 27).') : null),
+        d.noOT ? peringatan('Hanya untuk golongan jabatan tertentu: bertanggung jawab sebagai pemikir, perencana, pelaksana, dan/atau pengendali jalannya perusahaan, dengan waktu kerja tidak dapat dibatasi dan mendapat upah lebih tinggi. Golongan itu harus DIATUR TERTULIS di perjanjian kerja, peraturan perusahaan, atau perjanjian kerja bersama. Kalau tidak diatur, lembur tetap wajib dibayar (PP 35/2021 Pasal 27 ayat 3 sampai 5).') : null),
       h('fieldset', {}, h('legend', {}, 'Potongan persen rutin'),
         hint('Misalnya iuran jaminan sosial bagian pekerja. Aplikasi tidak menyediakan angka tarif: cek di situs resmi BPJS atau pajak. Dihitung dari upah pokok dan tunjangan tetap yang dibayar di tiap periode; batas upah berlaku per pembayaran.'),
         d.percents.map((p, i) => h('div', { class: 'upah' },

@@ -5,6 +5,7 @@ const VERSI = 'gaji-shift-v1';
 // dan jawaban yang dialihkan tidak boleh dipakai untuk membuka halaman.
 const BERKAS = [
   './', 'css/style.css', 'manifest.webmanifest',
+  'js/galat.js',
   'js/app.js', 'js/aturan.js', 'js/cetak.js', 'js/contoh.js', 'js/ctx.js', 'js/db.js', 'js/ekspor.js', 'js/hitung.js', 'js/repo.js', 'js/skema.js', 'js/tanggal.js', 'js/teks.js', 'js/thr.js', 'js/uang.js', 'js/ui.js', 'js/view-data.js', 'js/view-gaji.js', 'js/view-hari.js', 'js/view-jadwal.js', 'js/view-karyawan.js', 'js/view-thr.js',
   'icons/icon-192.png', 'icons/icon-512.png', 'icons/apple-touch-icon.png', 'icons/favicon-32.png',
 ];

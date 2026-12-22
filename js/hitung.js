@@ -6,6 +6,33 @@ import { LIBUR_2027, tingkatLembur, PEMBAGI_SEJAM, hariSebulan, BATAS_LEMBUR_HAR
 export const kunciHari = (emp, day) => `${emp}|${day}`;
 export const LIBUR_KOSONG = { add: [], off: [], years: [] };
 
+// ---------- indeks ----------
+// Dibangun sekali per isi penyimpanan (rev), supaya tidak menyisir semua catatan untuk tiap karyawan.
+const gudang = new WeakMap();
+function indeks(data, nama, bangun) {
+  let i = gudang.get(data);
+  if (!i || i.rev !== data.rev) { i = { rev: data.rev }; gudang.set(data, i); }
+  i[nama] ||= bangun();
+  return i[nama];
+}
+const tutupanPer = (data) => indeks(data, 'tutup', () => {
+  const m = new Map();
+  for (const c of data.closed.values()) { if (!m.has(c.emp)) m.set(c.emp, []); m.get(c.emp).push(c); }
+  for (const list of m.values()) list.sort((a, b) => (a.from < b.from ? -1 : 1));
+  return m;
+});
+function bekuPada(data, empId, day) {
+  if (!data.closed.size) return null;
+  return tutupanPer(data).get(empId)?.find((c) => c.from <= day && day <= c.to) || null;
+}
+// Keadaan hari itu di salinan beku periode tertutup.
+const hariBeku = (data, empId, day) => bekuPada(data, empId, day)?.snap.days.find((x) => x.day === day) || null;
+const hadirAwal = (data, empId) => indeks(data, 'awal', () => {
+  const m = new Map();
+  for (const x of data.att.values()) if (!m.has(x.emp) || x.day < m.get(x.emp)) m.set(x.emp, x.day);
+  return m;
+}).get(empId) || '';
+
 // ---------- daftar libur ----------
 export function petaLibur(libur = LIBUR_KOSONG) {
   const m = new Map();
@@ -34,26 +61,35 @@ export function jamPola(pola, day) {
 export function rencana(data, emp, day) {
   const pola = emp.pola;
   const awal = senin(day);
+  const minggu = Array.from({ length: 7 }, (_, i) => geser(awal, i));
+  const tabel = minggu.some((d) => data.sched.has(kunciHari(emp.id, d)));
+  const menurutPola = (d) => !pola.off.includes(hariMinggu(d));
+  // Hari mana saja yang hari kerja di minggu itu: hari yang gajinya sudah ditutup memakai keadaan bekunya,
+  // hari di luar masa kerja memakai pola (supaya pembagi upah tidak menyusut), sisanya tabel atau pola.
+  const beku = minggu.map((d) => hariBeku(data, emp.id, d));
   const sel = [];
-  for (let i = 0; i < 7; i += 1) {
-    const d = geser(awal, i);
-    const c = data.sched.get(kunciHari(emp.id, d));
-    if (c) sel.push(d);
-  }
-  const tabel = sel.length > 0;
+  const bisaGeser = [];
+  minggu.forEach((d, i) => {
+    const diluar = !beku[i] && !bekerjaPada(emp, d);
+    const masuk = beku[i] ? beku[i].jadwal : diluar || !tabel ? menurutPola(d) : data.sched.has(kunciHari(emp.id, d));
+    if (!masuk) return;
+    sel.push(d);
+    if (!beku[i] && !diluar) bisaGeser.push(d);
+  });
+  const ke = minggu.indexOf(day);
   const cell = data.sched.get(kunciHari(emp.id, day));
-  const dijadwalkan = tabel ? !!cell : !pola.off.includes(hariMinggu(day));
-  // Lebih banyak hari di tabel daripada pola (6 atau 5): kelebihannya dihitung sebagai hari istirahat.
+  const dijadwalkan = sel.includes(day);
+  // Lebih banyak hari kerja daripada pola (6 atau 5): kelebihannya dihitung sebagai hari istirahat.
   // Yang dipilih lebih dulu: hari libur mingguan pola, lalu yang paling akhir di minggu itu.
   let ekstra = false;
-  if (tabel && sel.length > pola.days) {
+  if (sel.length > pola.days) {
     const nilai = (d) => (pola.off.includes(hariMinggu(d)) ? 10 : 0) + hariMinggu(d);
-    ekstra = [...sel].sort((a, b) => nilai(b) - nilai(a)).slice(0, sel.length - pola.days).includes(day);
+    ekstra = [...bisaGeser].sort((a, b) => nilai(b) - nilai(a)).slice(0, sel.length - pola.days).includes(day);
   }
   const libur = data.libur.get(day);
   const resmi = libur?.type === 'resmi';
   const bersama = libur?.type === 'bersama';
-  const kind = resmi ? (pola.days === 6 && hariMinggu(day) === pola.short ? 'pendek' : 'resmi') : !dijadwalkan || ekstra ? 'istirahat' : 'kerja';
+  const kind = beku[ke] ? beku[ke].kind : resmi ? (pola.days === 6 && hariMinggu(day) === pola.short ? 'pendek' : 'resmi') : !dijadwalkan || ekstra ? 'istirahat' : 'kerja';
   const shift = tabel && cell && cell.shift !== 'P' ? data.shifts.get(cell.shift) || null : null;
   const jam = shift ? { start: shift.start, end: shift.end, brk: shift.brk } : jamPola(pola, day);
   return {
@@ -72,24 +108,16 @@ export function rencana(data, emp, day) {
 // ---------- hadir ----------
 export const durasiKerja = (att) => (att.in && att.out ? Math.max(0, panjang(att.in, att.out) - att.brk) : 0);
 export const lengkapHadir = (att) => !!att && (att.st !== 'hadir' || !!(att.in && att.out));
+// Shift yang melewati tengah malam dan jam Masuk-nya sudah di tanggal berikutnya (mis. 00.30 untuk shift 22.00).
+export const masukBesoknya = (plan, jamIn) => plan.end < plan.start && menit(jamIn) < menit(plan.end);
+// Kartu shift kemarin yang belum pulang masih perlu tampil hari ini?
+export const semalamTerbuka = (att, plan, kini) => att?.st === 'hadir' && !att.out && (kini < menit(att.in) || masukBesoknya(plan, att.in));
 export function telatMenit(att, plan) {
   if (!att?.in || !plan.dijadwalkan || plan.kind !== 'kerja') return 0;
   let d = menit(att.in) - menit(plan.start);
   if (d < -720) d += 1440;
   if (d > 720) d -= 1440;
   return Math.max(0, d);
-}
-// Periode tertutup yang memuat hari itu. Indeks per karyawan dipakai ulang selama isi penyimpanan (rev) sama.
-const indeksBeku = new WeakMap();
-function bekuPada(data, empId, day) {
-  if (!data.closed.size) return null;
-  let i = indeksBeku.get(data);
-  if (!i || i.rev !== data.rev) {
-    i = { rev: data.rev, per: new Map() };
-    for (const c of data.closed.values()) i.per.set(c.emp, [...(i.per.get(c.emp) || []), c]);
-    indeksBeku.set(data, i);
-  }
-  return i.per.get(empId)?.find((c) => c.from <= day && day <= c.to) || null;
 }
 export const JAM_MINGGU = 40 * 60;
 // Menit hari itu yang berada di atas 40 jam kerja normal dalam minggu Senin sampai Minggu (UU 27/2026 Pasal 115).
@@ -128,7 +156,7 @@ export function infoHari(data, emp, day) {
   const att = data.att.get(kunciHari(emp.id, day)) || null;
   const work = att?.st === 'hadir' ? durasiKerja(att) : 0;
   // Hari yang gajinya sudah ditutup dibaca dari salinan bekunya.
-  const beku = bekuPada(data, emp.id, day)?.snap.days.find((x) => x.day === day);
+  const beku = hariBeku(data, emp.id, day);
   if (beku) {
     const usulBeku = beku.kind === 'kerja' ? Math.max(0, beku.work - beku.normal) + beku.minggu : beku.work;
     return { day, plan, att, work, usul: emp.noOT ? 0 : usulBeku, minggu: beku.minggu, ot: beku.ot, putus: false, diputus: !!att?.ot };
@@ -139,7 +167,9 @@ export function infoHari(data, emp, day) {
   // Keputusan gugur kalau jam, jenis hari, atau bagian mingguannya berubah.
   const sah = !!att?.ot && att.ot.work === work && att.ot.normal === plan.normal && att.ot.kind === plan.kind && att.ot.minggu === minggu;
   const ot = !emp.noOT && work && sah ? att.ot.min : 0;
-  return { day, plan, att, work, usul, minggu, ot, putus: !emp.noOT && work > 0 && usul > 0 && !sah, diputus: sah };
+  // Dicatat "tidak bekerja (libur)" waktu itu memang libur, sekarang hari kerja: harus diisi ulang.
+  const usang = att?.st === 'libur' && plan.dijadwalkan && !plan.resmi && !plan.ekstra;
+  return { day, plan, att, work, usul, minggu, ot, usang, putus: !emp.noOT && work > 0 && usul > 0 && !sah, diputus: sah };
 }
 
 // ---------- upah ----------
@@ -187,11 +217,29 @@ export function dasarSebulan(F, T) {
 export const upahLembur = (w2, [num, den]) => bulat(BigInt(w2) * BigInt(num), BigInt(PEMBAGI_SEJAM) * 120n * BigInt(den));
 export const upahLemburTarif = (w2, tarif) => bulat(BigInt(w2) * BigInt(tarif), 120n);
 
+// Hadir yang lupa dicatat pulang, dan usulan lembur yang belum diputuskan.
+export function menunggu(data, hariIni) {
+  const lembur = [];
+  const lupa = [];
+  const kemarin = geser(hariIni, -1);
+  for (const a of data.att.values()) {
+    if (a.st !== 'hadir') continue;
+    const emp = data.emp.get(a.emp);
+    if (!emp || !bekerjaPada(emp, a.day) || bekuPada(data, emp.id, a.day)) continue;
+    if (!a.out) { if (a.day < kemarin) lupa.push({ emp, day: a.day }); continue; }
+    if (!emp.noOT && infoHari(data, emp, a.day).putus) lembur.push({ emp, day: a.day });
+  }
+  const urut = (x, y) => (x.day + x.emp.name < y.day + y.emp.name ? -1 : 1);
+  return { lembur: lembur.sort(urut), lupa: lupa.sort(urut) };
+}
+
 // ---------- kasbon ----------
 export function cicilanTerpotong(data, kasbonId) {
-  let n = 0;
-  for (const c of data.closed.values()) for (const x of c.snap.cuts) if (x.kasbon === kasbonId) n += x.amount;
-  return n;
+  return indeks(data, 'potong', () => {
+    const m = new Map();
+    for (const c of data.closed.values()) for (const x of c.snap.cuts) if (x.kasbon) m.set(x.kasbon, (m.get(x.kasbon) || 0) + x.amount);
+    return m;
+  }).get(kasbonId) || 0;
 }
 export const sisaKasbon = (data, k) => k.amount - jumlah(k.cash) - cicilanTerpotong(data, k.id);
 
@@ -204,7 +252,7 @@ export const PERLU_SETUJU = {
   sewa: 'Ada kesepakatan tertulis soal sewa ini',
   utang: 'Ada kesepakatan tertulis soal utang atau cicilan ini',
 };
-export const periodeKaryawan = (data, emp) => [...data.closed.values()].filter((c) => c.emp === emp).sort((a, b) => (a.from < b.from ? -1 : 1));
+export const periodeKaryawan = (data, emp) => tutupanPer(data).get(emp) || [];
 export const periodeMemuat = (data, emp, day) => periodeKaryawan(data, emp).find((c) => c.from <= day && day <= c.to) || null;
 
 // Periode yang disarankan: sesudah penutupan terakhir, atau siklus yang memuat hari ini.
@@ -212,7 +260,7 @@ export function periodeBerikut(data, emp, hariIni) {
   const akhir = periodeKaryawan(data, emp.id).reduce((m, c) => (c.to > m ? c.to : m), '');
   // Belum pernah ditutup: mulai dari catatan hadir paling awal, supaya gaji bulan lalu tidak terlewat.
   let d = akhir ? geser(akhir, 1) : hariIni;
-  if (!akhir) for (const x of data.att.values()) if (x.emp === emp.id && x.day < d) d = x.day;
+  if (!akhir) { const a = hadirAwal(data, emp.id); if (a && a < d) d = a; }
   if (emp.end && d > emp.end) d = emp.end;
   if (d < emp.start) d = emp.start;
   return rentangPeriode(data, emp, d);
@@ -236,7 +284,8 @@ export function hariTerlompat(data, emp, from) {
   if (!sebelum && !tutupan.length) {
     // Belum pernah ditutup: hitung dari catatan hadir paling awal, atau tanggal mulai kalau masih baru.
     mulai = selisih(emp.start, from) <= 62 ? emp.start : from;
-    for (const x of data.att.values()) if (x.emp === emp.id && x.day < mulai) mulai = x.day;
+    const a = hadirAwal(data, emp.id);
+    if (a && a < mulai) mulai = a;
   }
   if (!mulai) return 0;
   let n = 0;
@@ -255,19 +304,21 @@ export function hitungGaji(data, emp, range, hariIni) {
   const { from, to, cycle } = range;
   const tahan = [];
   const awas = [];
-  const draft = data.drafts.get(kunciHari(emp.id, from)) || { extra: [], cuts: [], kasbon: {} };
+  const draft = drafUntuk(data, emp.id, from, to);
   const bulananan = emp.pay === 'bulanan';
   const sebulanHari = hariSebulan(emp.pola.days);
 
   const hari = [];
   const kosong = [];
   const belumPutus = [];
+  const usang = [];
   for (const day of rentang(from, to)) {
     if (!bekerjaPada(emp, day)) continue;
     const info = infoHari(data, emp, day);
     hari.push(info);
     if (info.att ? !lengkapHadir(info.att) : info.plan.wajibIsi) kosong.push(day);
     if (info.putus) belumPutus.push(day);
+    if (info.usang) usang.push(day);
   }
 
   // hari dibayar
@@ -408,6 +459,7 @@ export function hitungGaji(data, emp, range, hariIni) {
   if (selisih(from, to) > 30) tahan.push('Periode lebih dari 1 bulan.');
   if (!hari.length) tahan.push('Tidak ada hari kerja karyawan ini di periode itu.');
   if (kosong.length) tahan.push(`${kosong.length} hari belum diisi atau belum pulang: ${kosong.slice(0, 6).map(tulisHari).join(', ')}${kosong.length > 6 ? ' dan lainnya' : ''}.`);
+  if (usang.length) tahan.push(`${usang.length} hari dicatat "tidak bekerja (libur)" padahal sekarang hari kerja: ${usang.slice(0, 6).map(tulisHari).join(', ')}. Isi ulang hari itu.`);
   if (belumPutus.length) tahan.push(`${belumPutus.length} usulan lembur belum diputuskan: ${belumPutus.slice(0, 6).map(tulisHari).join(', ')}${belumPutus.length > 6 ? ' dan lainnya' : ''}.`);
   if (potong50 > maks50) tahan.push(`Potongan ${rupiah(potong50)} melebihi 50% upah pembayaran ini. Paling banyak ${rupiah(maks50)}. Turunkan cicilan kasbon atau potongan.`);
   if (net < 0) tahan.push(`Gaji bersih jadi minus ${rupiah(-net)}. Kurangi potongan.`);
@@ -421,11 +473,19 @@ export function hitungGaji(data, emp, range, hariIni) {
 }
 
 // Salinan lengkap yang dibekukan saat periode ditutup.
+// Baris tambahan yang tanggal acuannya jatuh di periode itu. kasbon: { idKasbon: potongan paling kecil yang diminta }.
+export function drafUntuk(data, empId, from, to) {
+  const d = data.drafts.get(empId);
+  const pas = (x) => x.day >= from && x.day <= to;
+  const kasbon = {};
+  for (const x of d?.kasbon.filter(pas) || []) kasbon[x.id] = Math.min(x.amount, kasbon[x.id] ?? x.amount);
+  return { extra: d?.extra.filter(pas) || [], cuts: d?.cuts.filter(pas) || [], kasbon };
+}
 export function bekukan(data, emp, h) {
   return {
     name: emp.name, role: emp.role, pay: emp.pay, status: emp.status, cycle: h.cycle,
     days: h.hari.map((x) => ({
-      day: x.day, st: x.att?.st || '', in: x.att?.in || '', out: x.att?.out || '', work: x.work, ot: x.ot, kind: x.plan.kind, normal: x.plan.normal, minggu: x.minggu,
+      day: x.day, st: x.att?.st || '', in: x.att?.in || '', out: x.att?.out || '', work: x.work, ot: x.ot, kind: x.plan.kind, normal: x.plan.normal, minggu: x.minggu, jadwal: x.plan.dijadwalkan && !x.plan.ekstra,
     })),
     upah: h.upah.map(({ label, detail, amount, type }) => ({ label, detail, amount, ...(type ? { type } : {}) })),
     lembur: h.lembur, cuts: h.cuts.map(({ kind, label, detail, amount, kasbon }) => ({ kind, label, detail, amount, ...(kasbon ? { kasbon } : {}) })),

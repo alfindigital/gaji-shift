@@ -1,4 +1,5 @@
 // Pembantu DOM. Semua teks masuk lewat textContent atau text node, tidak pernah lewat HTML.
+import { Ditolak } from './galat.js';
 const isi = (c) => c.flat(9).filter((x) => x !== null && x !== undefined && x !== false && x !== '');
 export function h(tag, attrs, ...children) {
   const el = document.createElement(tag);
@@ -54,6 +55,12 @@ export function centang(id, label, checked, onubah) {
   return h('label', { class: 'centang' }, input, h('span', {}, label));
 }
 
+// Beri browser kesempatan menggambar tanda "sedang bekerja" sebelum pekerjaan berat menahan layar.
+export const gambarDulu = () => new Promise((ok) => { setTimeout(ok, 30); });
+export function tandaSibuk(on) {
+  const el = document.getElementById('sibuk');
+  if (el) el.hidden = !on;
+}
 // Dialog. tombol: [label, aksi, kelas]. Aksi boleh async; galat tampil di dalam dialog yang tetap terbuka.
 export function dialog(title, content, tombol = [], batal = 'Batal') {
   const dlg = document.getElementById('dlg');
@@ -61,13 +68,16 @@ export function dialog(title, content, tombol = [], batal = 'Batal') {
   const asal = document.activeElement?.id;
   const pesan = h('p', { class: 'problem', role: 'alert', hidden: true });
   let sibuk = false;
-  fill(dlg, h('h2', { id: 'dlg-judul' }, title), content, pesan, actions(
+  const kerja = h('p', { class: 'note', role: 'status', hidden: true }, 'Sedang bekerja...');
+  fill(dlg, h('h2', { id: 'dlg-judul' }, title), content, pesan, kerja, actions(
     button(batal, () => dlg.close()),
     tombol.map(([label, fn, cls]) => button(label, async () => {
       if (sibuk) return;
       sibuk = true;
       pesan.hidden = true;
+      kerja.hidden = false;
       try {
+        await gambarDulu();
         if (await fn() !== false) dlg.close();
       } catch (err) {
         pesan.textContent = err.message;
@@ -75,6 +85,7 @@ export function dialog(title, content, tombol = [], batal = 'Batal') {
         pesan.scrollIntoView({ block: 'nearest' });
       }
       sibuk = false;
+      kerja.hidden = true;
     }, cls ?? 'btn--primary'))));
   dlg.onclose = () => {
     if (dlg.open) return;
@@ -119,6 +130,6 @@ export function cekLengkap(akar) {
   const el = [...akar.querySelectorAll('input[type=date], input[type=time]')].find((x) => x.validity.badInput);
   if (el) {
     el.focus();
-    throw new Error(`${el.labels?.[0]?.textContent || 'Tanggal atau jam'} belum lengkap.`);
+    throw new Ditolak(`${el.labels?.[0]?.textContent || 'Tanggal atau jam'} belum lengkap.`);
   }
 }

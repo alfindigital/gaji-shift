@@ -73,6 +73,10 @@ Hal yang tidak diatur jelas, dipilih yang tidak merugikan pekerja.
 - Satu orang satu shift per hari. Shift dihitung seluruhnya di tanggal mulainya, termasuk bila melewati libur resmi.
 - Jam pola di hari terpendek pulang lebih awal (mulai + jam hari terpendek).
 - Istirahat dari tombol Pulang hanya dipotong kalau kerja lebih dari 4 jam.
+- Hari di luar masa kerja (belum mulai, sudah berhenti) tetap dihitung menurut pola sebagai pembagi, jadi upah bulanan tidak membesar.
+- Hari yang tercatat "tidak bekerja (libur)" lalu menjadi hari kerja harus diisi ulang sebelum gaji ditutup.
+- Shift malam yang tombol Masuknya ditekan sesudah 00.00 tetap masuk ke tanggal mulai shift.
+- Tanggal mulai atau berhenti tidak bisa diubah kalau mengubah hari di periode tertutup. Buka lagi periode itu dulu.
 - Hari kosong berarti belum diisi. Shift di libur resmi yang dijadwalkan lewat tabel juga wajib diisi.
 
 ### Lembur
@@ -82,6 +86,7 @@ Hal yang tidak diatur jelas, dipilih yang tidak merugikan pekerja.
 - **Lembur mingguan.** Minggu dihitung Senin sampai Minggu. Menit kerja biasa di hari kerja (paling banyak 7, 8, atau jam hari terpendek) dijumlahkan. Yang lewat 40 jam masuk usulan lembur hari itu, digabung dengan kelebihan hariannya (UU 27/2026 Pasal 115 ayat 2 dan 116 ayat 2).
 - Cuti, sakit, hari istirahat, dan libur resmi tidak ikut dijumlahkan.
 - Keputusan lembur diminta lagi hanya di hari yang usulannya berubah.
+- Hari di periode yang sudah ditutup ikut dihitung sebagai hari kerja atau libur menurut keadaan saat ditutup.
 - Hari di periode yang sudah ditutup tetap ikut menjumlah, tetapi angkanya tidak berubah. Kalau periode yang belakangan ditutup duluan, kelebihannya jatuh ke hari yang belum ditutup.
 - Pekerja per jam: menit lembur mingguan tidak dibayar dobel. Menit yang tidak disetujui sebagai lembur tetap dibayar tarif biasa sampai batas jam normal hari itu.
 - Jam lembur di atas tabel pengali dihitung 4 kali.
@@ -106,10 +111,13 @@ Hal yang tidak diatur jelas, dipilih yang tidak merugikan pekerja.
 - Periode ditutup paling cepat di hari terakhirnya. Yang berhenti boleh digaji sejak hari terakhir kerjanya.
 - Ganti cara upah hanya bisa kalau semua catatan hadirnya sudah digaji, dan semua angka upah diisi ulang.
 - Hari yang terlompat (belum masuk gaji mana pun) harus dicentang sebelum menutup.
+- Bonus atau potongan yang belum ditutup menempel ke orangnya. Kalau tanggal mulai periode diubah, baris itu pindah ke periode yang memuat titik tengah periode lamanya.
 
 ### THR
 
-- Masa kerja bulan penuh sampai tanggal hari raya.
+- Masa kerja bulan penuh sampai tanggal hari raya. Yang dipakai menghitung paling banyak 12 bulan.
+- THR satu kali setahun per orang (Permenaker 6/2016 Pasal 5). Daftar ditolak kalau orang itu punya THR tertutup lain berjarak kurang dari 330 hari.
+- Karyawan yang diarsipkan tetap muncul kalau berhenti 30 hari atau kurang sebelum hari raya.
 - Karyawan tetap yang diberhentikan 30 hari atau kurang sebelum hari raya tetap berhak. Yang berhenti sendiri tidak wajib.
 - Rata-rata (harian lepas dan per jam): bulan kalender penuh sebelum bulan hari raya, paling banyak 12. Kalau sudah berhenti, bulan sebelum berhenti. Bulan pertama yang tidak penuh tidak ikut, kecuali hanya itu yang ada.
 - Upah sebulan = jumlah upah (tanpa bonus) dari periode tertutup yang **berakhir** di bulan itu. Dianggap lengkap hanya kalau semua siklus gaji yang berakhir di bulan itu sudah ditutup (misalnya kelima minggunya). Bulan lain wajib diisi.
@@ -117,7 +125,9 @@ Hal yang tidak diatur jelas, dipilih yang tidak merugikan pekerja.
 
 ## Batas
 
-100 karyawan aktif, 150.000 catatan hadir (sekitar 4 tahun untuk 100 orang), 30 jenis shift. Aplikasi memperingatkan sebelum penuh.
+100 karyawan aktif, 150.000 catatan hadir (sekitar 4 tahun untuk 100 orang), 150.000 isian jadwal, 30 jenis shift. Aplikasi memperingatkan sebelum penuh.
+
+Berkas cadangan boleh sampai sekitar 360 MB, dihitung dari batas catatan di atas. Uji 100 orang dan 3 tahun: berkas 69 MB, muat halaman 4 sampai 7 detik, pulihkan 33 sampai 44 detik, di satu PC desktop. HP bisa jauh lebih lambat.
 
 ## Di luar lingkup
 

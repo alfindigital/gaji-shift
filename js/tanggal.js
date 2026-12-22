@@ -1,7 +1,9 @@
 // Tanggal setempat berbentuk YYYY-MM-DD dan jam HH:MM. Hitungan tanggal memakai UTC supaya tidak bergeser.
 const p = (n) => String(n).padStart(2, '0');
-const utc = (s) => { const [y, m, d] = s.split('-').map(Number); return Date.UTC(y, m - 1, d); };
-const dariUtc = (ms) => new Date(ms).toISOString().slice(0, 10);
+// Tanggal yang sama diubah berulang kali (ratusan ribu kali pada data besar), jadi hasilnya diingat.
+const ingat = (f, maks = 20000) => { const m = new Map(); return (k) => { let v = m.get(k); if (v === undefined) { v = f(k); if (m.size >= maks) m.clear(); m.set(k, v); } return v; }; };
+const utc = ingat((s) => { const [y, m, d] = s.split('-').map(Number); return Date.UTC(y, m - 1, d); });
+const dariUtc = ingat((ms) => new Date(ms).toISOString().slice(0, 10));
 export function hariSah(s) {
   if (typeof s !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(s)) return false;
   const y = Number(s.slice(0, 4));
@@ -11,7 +13,7 @@ export const hariDari = (ms) => { const d = new Date(ms); return `${d.getFullYea
 export const jamDari = (ms) => { const d = new Date(ms); return `${p(d.getHours())}:${p(d.getMinutes())}`; };
 export const geser = (s, n) => dariUtc(utc(s) + n * 86400000);
 export const selisih = (a, b) => Math.round((utc(b) - utc(a)) / 86400000); // b - a, dalam hari
-export const hariMinggu = (s) => new Date(utc(s)).getUTCDay() || 7; // 1 = Senin ... 7 = Minggu
+export const hariMinggu = (s) => ((Math.floor(utc(s) / 86400000) + 3) % 7 + 7) % 7 + 1; // 1 = Senin ... 7 = Minggu
 export const senin = (s) => geser(s, 1 - hariMinggu(s));
 export function* rentang(a, b) { for (let d = a; d <= b; d = geser(d, 1)) yield d; }
 export const akhirBulan = (y, m) => new Date(Date.UTC(y, m, 0)).getUTCDate(); // m = 1..12

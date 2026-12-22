@@ -1,6 +1,7 @@
 // Keadaan aplikasi: penyimpanan aktif (asli atau contoh), isian yang belum disimpan, tema, angka tersembunyi.
 import { openDb, deleteDb } from './db.js';
-import { createRepo, idBaru, Ditolak } from './repo.js';
+import { createRepo, idBaru } from './repo.js';
+import { Ditolak, GAGAL_SIMPAN, jelaskan as jelaskanGalat } from './galat.js';
 import { isiContoh } from './contoh.js';
 import { rupiah } from './uang.js';
 import { beriTahu } from './ui.js';
@@ -72,11 +73,10 @@ export async function tutupContoh() {
   await deleteDb(DB_CONTOH);
 }
 
-export const GAGAL_SIMPAN = 'GAGAL DISIMPAN. Penyimpanan browser mungkin penuh atau diblokir. Langkah terakhir TIDAK masuk, isianmu tetap ada. Kosongkan ruang, unduh cadangan, lalu coba lagi.';
+export { GAGAL_SIMPAN };
 export function jelaskan(err) {
-  if (err instanceof Ditolak) return samar(err.message);
-  console.warn(err);
-  return GAGAL_SIMPAN;
+  if (!(err instanceof Ditolak)) console.warn(err);
+  return samar(jelaskanGalat(err));
 }
 // Jalankan satu aksi. Gagal selalu diberitahukan, tidak pernah diam.
 export async function aksi(fn, kabar) {
@@ -92,7 +92,7 @@ export async function aksi(fn, kabar) {
 }
 // Untuk dialog: galat tampil di dalam dialog yang tetap terbuka.
 export async function dalamDialog(fn, kabar) {
-  try { await fn(); } catch (err) { throw new Error(err instanceof Ditolak || err.constructor === Error ? samar(err.message) : jelaskan(err)); }
+  try { await fn(); } catch (err) { throw new Error(jelaskan(err)); }
   if (kabar) hooks.kabar(kabar);
   await hooks.render();
   return true;

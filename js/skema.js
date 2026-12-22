@@ -5,7 +5,11 @@ import { uangSah } from './uang.js';
 export const APP = 'gaji-shift';
 export const VERSI_CADANGAN = 1;
 export const STORES = ['emp', 'shift', 'sched', 'att', 'kasbon', 'draft', 'closed', 'log', 'thr'];
-export const BATAS = { karyawan: 100, hadir: 150000, hadirAwas: 100000, jadwal: 150000, shift: 30, berkas: 60 * 1024 * 1024 };
+export const BATAS = { karyawan: 100, hadir: 150000, hadirAwas: 100000, jadwal: 150000, shift: 30 };
+// Batas berkas pulihkan diturunkan dari batas catatan: tiap catatan hadir membawa paling banyak sekitar
+// 1.700 byte (hadir, jadwal, salinan beku periodenya), tiap jadwal tambahan 100 byte, ditambah ruang seperempat.
+// Diuji di tests/tinjau.test.js dengan mengukur cadangan sungguhan.
+BATAS.berkas = Math.ceil((BATAS.hadir * 1700 + BATAS.jadwal * 100) * 1.3);
 export const STATUS_HADIR = { hadir: 'Hadir', sakit: 'Sakit', izinB: 'Izin dibayar', izinT: 'Izin tidak dibayar', cuti: 'Cuti', alpa: 'Alpa', libur: 'Tidak bekerja (libur)' };
 export const STATUS_KERJA = { tetap: 'Tetap', kontrak: 'Kontrak', lepas: 'Harian lepas' };
 export const CARA_UPAH = { bulanan: 'Bulanan', harian: 'Harian', jam: 'Per jam' };
@@ -51,10 +55,11 @@ const BENTUK = {
   kasbon: (k) => id(k.id) && bil(k.v, 1, 1e9) && id(k.emp) && hariSah(k.day) && uang(k.amount) && k.amount > 0 && uang(k.inst) && k.inst > 0
     && str(k.note, 100) && daftar(k.cash, (c) => obj(c) && id(c.id) && hariSah(c.day) && uang(c.amount) && c.amount > 0, 500)
     && k.cash.reduce((a, c) => a + c.amount, 0) <= k.amount,
-  draft: (d) => id(d.emp) && hariSah(d.from) && d.id === `${d.emp}|${d.from}` && bil(d.v, 1, 1e9)
-    && daftar(d.extra, (x) => obj(x) && id(x.id) && str(x.name, 60, 1) && (x.type === 'borongan' ? bil(x.qty, 1, 999999999) && uang(x.rate) : (x.type === 'bonus' || x.type === 'komisi') && uang(x.amount)), 100)
-    && daftar(d.cuts, (x) => obj(x) && id(x.id) && ['denda', 'ganti', 'sewa', 'utang', 'lebih', 'lain'].includes(x.kind) && str(x.name, 60, 1) && uang(x.amount), 100)
-    && obj(d.kasbon) && Object.values(d.kasbon).every(uang),
+  // Satu draf per karyawan. Tiap baris membawa tanggal acuan `day`, jadi tidak hilang saat batas periode berubah.
+  draft: (d) => id(d.emp) && d.id === d.emp && bil(d.v, 1, 1e9)
+    && daftar(d.extra, (x) => obj(x) && id(x.id) && hariSah(x.day) && str(x.name, 60, 1) && (x.type === 'borongan' ? bil(x.qty, 1, 999999999) && uang(x.rate) : (x.type === 'bonus' || x.type === 'komisi') && uang(x.amount)), 2000)
+    && daftar(d.cuts, (x) => obj(x) && id(x.id) && hariSah(x.day) && ['denda', 'ganti', 'sewa', 'utang', 'lebih', 'lain'].includes(x.kind) && str(x.name, 60, 1) && uang(x.amount), 2000)
+    && daftar(d.kasbon, (x) => obj(x) && id(x.id) && hariSah(x.day) && uang(x.amount), 2000),
   closed: (c) => id(c.emp) && hariSah(c.from) && hariSah(c.to) && c.to >= c.from && selisih(c.from, c.to) <= 30 && c.id === `${c.emp}|${c.from}`
     && bil(c.v, 1, 1e9) && bil(c.at, 0, 1e15) && hariAtauKosong(c.paid) && snapSah(c.snap),
   log: (l) => id(l.id) && id(l.emp) && hariSah(l.from) && hariSah(l.to) && bil(l.at, 0, 1e15) && str(l.reason, 200, 1) && besar(l.net) && str(l.name, 60),
@@ -65,7 +70,7 @@ const BENTUK = {
 function snapSah(s) {
   return obj(s) && str(s.name, 40, 1) && str(s.role, 40) && pilih(s.pay, CARA_UPAH) && pilih(s.status, STATUS_KERJA)
     && Array.isArray(s.cycle) && s.cycle.length === 2 && s.cycle.every(hariSah)
-    && daftar(s.days, (d) => obj(d) && hariSah(d.day) && str(d.st, 10) && str(d.in, 5) && str(d.out, 5) && bil(d.work, 0, 1440) && bil(d.ot, 0, 1440) && str(d.kind, 12) && bil(d.normal, 0, 480) && bil(d.minggu, 0, 480), 31)
+    && daftar(s.days, (d) => obj(d) && hariSah(d.day) && str(d.st, 10) && str(d.in, 5) && str(d.out, 5) && bil(d.work, 0, 1440) && bil(d.ot, 0, 1440) && str(d.kind, 12) && bil(d.normal, 0, 480) && bil(d.minggu, 0, 480) && typeof d.jadwal === 'boolean', 31)
     && daftar(s.upah, (x) => obj(x) && str(x.label, 120, 1) && str(x.detail, 300) && besar(x.amount), 300)
     && daftar(s.lembur, (x) => obj(x) && hariSah(x.day) && bil(x.min, 1, 1440) && str(x.pengali, 200) && str(x.dasar, 100) && besar(x.amount), 31)
     && daftar(s.cuts, (x) => obj(x) && str(x.kind, 10, 1) && str(x.label, 120, 1) && str(x.detail, 300) && besar(x.amount), 700)

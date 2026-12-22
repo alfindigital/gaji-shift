@@ -23,6 +23,15 @@ export function hakThr(emp, hariRaya) {
     ? { wajib: true, alasan: `Karyawan tetap diberhentikan pengusaha ${jarak} hari sebelum hari raya: tetap berhak (Pasal 7).` }
     : { wajib: false, alasan: `Diberhentikan ${jarak} hari sebelum hari raya, lebih dari 30 hari: tidak wajib.` };
 }
+// Siapa yang ditawarkan di daftar THR: semua yang tidak diarsipkan, yang sudah dicentang,
+// dan arsip yang masih bekerja atau baru berhenti paling lama 30 hari sebelum hari raya.
+export const calonThr = (data, t) => [...data.emp.values()]
+  .filter((e) => !e.arch || t.members[e.id] || (!!e.end && selisih(e.end, t.day) <= 30))
+  .sort((a, b) => a.name.localeCompare(b.name, 'id'));
+export const JARAK_THR = 330;
+// Daftar THR lain yang sudah ditutup untuk orang yang sama dalam setahun (Permenaker 6/2016 Pasal 5: sekali setahun).
+export const thrLain = (data, t, empId) => [...data.thr.values()]
+  .find((o) => o.id !== t.id && o.closed && Math.abs(selisih(o.day, t.day)) < JARAK_THR && o.closed.rows.some((r) => r.emp === empId)) || null;
 export const pakaiRataRata = (emp) => emp.status === 'lepas' || emp.pay === 'jam';
 
 // Bulan kalender yang dihitung untuk rata-rata: paling banyak 12 bulan penuh terakhir sebelum bulan hari raya
@@ -61,8 +70,9 @@ export function upahBulan(data, emp, ym) {
 export function hitungThr(data, emp, hariRaya, isi = {}) {
   const hak = hakThr(emp, hariRaya);
   const hitungBulan = emp.start > hariRaya ? 0 : masaBulan(emp.start, hariRaya);
-  const months = Math.max(hitungBulan, Math.min(12, isi.months || 0));
-  const porsi = Math.min(12, months);
+  // Yang dicatat dan dibayar paling banyak 12 bulan; masa kerja sebenarnya tetap ada di hitungBulan.
+  const months = Math.min(12, Math.max(hitungBulan, isi.months || 0));
+  const porsi = months;
   const out = { ...hak, hitungBulan, months, kurang: [], sumber: [], hitung: 0, amount: 0, dasar: '' };
   if (months < 1) {
     out.wajib = false;

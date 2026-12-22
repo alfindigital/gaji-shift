@@ -1,9 +1,10 @@
 // Periode gaji, rekap, dan kasbon.
+import { Ditolak } from './galat.js';
 import { h, button, link, hint, note, peringatan, actions, judul, section, field, teks, pilih, centang, dialog, waktu, cekLengkap, cetak, unduh, table } from './ui.js';
 import { app, aksi, dalamDialog, draf, buangDraf, idBaru, rp, samar, samarkah } from './ctx.js';
 import { geser, tulisHari, tulisMenit, hariSah } from './tanggal.js';
 import { bacaRupiah, bacaSeratus, rupiah } from './uang.js';
-import { hitungGaji, rentangPeriode, periodeBerikut, periodeKaryawan, sisaKasbon, cicilanTerpotong, bekukan, JENIS_POTONGAN, PERLU_SETUJU } from './hitung.js';
+import { hitungGaji, rentangPeriode, periodeBerikut, periodeKaryawan, sisaKasbon, cicilanTerpotong, bekukan, drafUntuk, JENIS_POTONGAN, PERLU_SETUJU } from './hitung.js';
 import { slip, teksSlip, dialogSalin } from './cetak.js';
 import { csvRekap } from './ekspor.js';
 import { namaBerkas } from './teks.js';
@@ -15,7 +16,7 @@ export const subGaji = (aktif) => h('nav', { class: 'sub', 'aria-label': 'Bagian
 export const isianUang = (id, d, k) => teks(id, d, k, { inputmode: 'numeric', type: samarkah() ? 'password' : 'text' });
 export const wajibRupiah = (t, label) => {
   const n = bacaRupiah(t);
-  if (n === null) throw new Error(`${label} belum benar. Contoh: 150000 atau 150.000.`);
+  if (n === null) throw new Ditolak(`${label} belum benar. Contoh: 150000 atau 150.000.`);
   return n;
 };
 
@@ -68,7 +69,7 @@ function formBaris(emp, from) {
     const b = { id: d.id, type: d.type, name: d.name, ok: d.ok };
     if (d.type === 'borongan') {
       b.qty = bacaSeratus(d.qty);
-      if (b.qty === null) throw new Error('Jumlah borongan belum benar.');
+      if (b.qty === null) throw new Ditolak('Jumlah borongan belum benar.');
       b.rate = wajibRupiah(d.rate, 'Tarif');
     } else b.amount = wajibRupiah(d.amount, 'Jumlah');
     await app.repo.tambahBaris(emp.id, from, b);
@@ -101,7 +102,7 @@ export const dialogBayar = (simpan) => {
   const isi = h('div', {}, field('Tanggal dibayar', waktu('bayar-day', d, 'day')));
   dialog('Tandai sudah dibayar', isi, [['Simpan', () => dalamDialog(async () => {
     cekLengkap(isi);
-    if (!d.day) throw new Error('Tanggal bayar belum diisi.');
+    if (!d.day) throw new Ditolak('Tanggal bayar belum diisi.');
     await simpan(d.day);
   }, 'Ditandai dibayar.')]]);
 };
@@ -155,8 +156,8 @@ export function viewPeriode(s, [empId, awal]) {
       h('span', {}, `${tulisHari(k.day)}: sisa ${rp(k.sisa)}, dipotong sekarang ${rp(k.amount)}`),
       button('Ubah potongan', () => dialogCicilan(emp, x.from, k), 'btn--small', { id: `cic-${k.id}` }))))) : null,
     (() => {
-      const d = s.draft.get(`${emp.id}|${x.from}`);
-      const list = d ? [...d.extra, ...d.cuts] : [];
+      const d = drafUntuk(s, emp.id, x.from, x.to);
+      const list = [...d.extra, ...d.cuts];
       return list.length ? section('Baris tambahan', h('ul', { class: 'daftar' }, list.map((b) => h('li', {}, h('span', {}, b.name),
         button('Buang', () => aksi(() => app.repo.hapusBaris(emp.id, x.from, b.id), 'Baris dibuang.'), 'btn--small', { id: `buang-${b.id}`, 'aria-label': `Buang baris ${b.name}` }))))) : null;
     })(),

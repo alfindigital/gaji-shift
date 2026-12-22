@@ -24,6 +24,7 @@
 html { font-size: 100%; }
 body { margin: 0; font-family: system-ui, "Segoe UI", Roboto, sans-serif; line-height: 1.45; background: var(--bg); color: var(--ink); padding-bottom: calc(68px + env(safe-area-inset-bottom)); overflow-wrap: anywhere; }
 [hidden] { display: none !important; }
+.sibuk { position: fixed; left: 50%; transform: translateX(-50%); top: 8px; z-index: 10; border: 1px solid var(--line); white-space: nowrap; }
 a { color: var(--primary); }
 :focus-visible { outline: 3px solid var(--primary); outline-offset: 2px; }
 main:focus { outline: none; }
@@ -192,6 +193,10 @@ textarea { font-family: var(--mono); font-size: 0.85rem; }
   .p-jadwal tr, .garis tr { break-inside: avoid; }
   .p-daftar th, .p-daftar td { text-align: left; padding: 4px 8px; }
   .p-daftar .angka { text-align: right; }
+  /* angka, tanggal, dan "Rp" tidak boleh terpisah baris */
+  .cetak .angka, .p-daftar th, .p-daftar td:last-child { white-space: nowrap; }
+  .p-daftar, .p-daftar td { overflow-wrap: normal; }
+  .p-daftar th, .p-daftar td { font-size: 9.5pt; }
   .ttd-sel { height: 32px; width: 35%; }
   .cetak .tablewrap { overflow: visible; }
   /* dua slip per halaman kalau muat; slip tidak dipotong */

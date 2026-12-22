@@ -33,7 +33,7 @@ function wrap(db) {
       const t = db.transaction(SEMUA, mode, mode === 'readwrite' ? { durability: 'strict' } : {});
       const done = new Promise((ok, no) => {
         t.oncomplete = () => ok();
-        t.onabort = () => no(t.error || new Error('Transaksi dibatalkan.'));
+        t.onabort = () => no(t.error || new DOMException('Transaksi dibatalkan.', 'AbortError'));
       });
       done.catch(() => {});
       const os = (s) => t.objectStore(s);
@@ -43,6 +43,13 @@ function wrap(db) {
         put: (s, v) => minta(os(s).put(v)),
         del: (s, key) => minta(os(s).delete(key)),
         clear: (s) => minta(os(s).clear()),
+        // Banyak baris sekaligus: semua permintaan dikirim tanpa menunggu satu-satu.
+        putMany: (s, rows) => {
+          const o = os(s);
+          let req;
+          for (const v of rows) req = o.put(v);
+          return req ? minta(req) : Promise.resolve();
+        },
         all: (s) => minta(os(s).getAll()),
       };
       let out;
