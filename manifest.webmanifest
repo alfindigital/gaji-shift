@@ -1,0 +1,16 @@
+{
+  "name": "Gaji dan Shift",
+  "short_name": "Gaji Shift",
+  "description": "Jadwal, hadir, lembur, kasbon, gaji, dan THR di satu perangkat.",
+  "lang": "id",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#eef0f6",
+  "theme_color": "#2a2e86",
+  "icons": [
+    { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}
