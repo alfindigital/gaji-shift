@@ -1,17 +1,20 @@
 /* Watak: kartu absen. Tinta biru tua di kertas dingin, angka jam berhuruf tetap, garis lubang di kartu. */
 :root {
+  color-scheme: light;
   --bg: #eef0f6; --surface: #ffffff; --ink: #151935; --muted: #474d6e; --primary: #2a2e86; --on-primary: #ffffff;
   --bad: #a11d27; --bad-bg: #fbe8ea; --warn-bg: #ffefc2; --note-bg: #e3e7f6; --line: #c2c7dc; --garis: #2a2e86;
   --s0: #d7e4ff; --s1: #ffe7a8; --s2: #cdeccf; --s3: #ffd6dd; --s4: #e6dbff; --s5: #e1e3ea;
   --mono: ui-monospace, "Cascadia Mono", "SFMono-Regular", Consolas, monospace;
 }
 :root[data-theme="gelap"] {
+  color-scheme: dark;
   --bg: #101225; --surface: #191c36; --ink: #eaecf8; --muted: #adb2d3; --primary: #aab0ff; --on-primary: #11132e;
   --bad: #ffa1a6; --bad-bg: #3b1a24; --warn-bg: #41360f; --note-bg: #232850; --line: #3a4068; --garis: #6c73c9;
   --s0: #223a6b; --s1: #56430c; --s2: #1f4a2b; --s3: #5c2533; --s4: #3d2f6b; --s5: #353a4d;
 }
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="terang"]) {
+    color-scheme: dark;
     --bg: #101225; --surface: #191c36; --ink: #eaecf8; --muted: #adb2d3; --primary: #aab0ff; --on-primary: #11132e;
     --bad: #ffa1a6; --bad-bg: #3b1a24; --warn-bg: #41360f; --note-bg: #232850; --line: #3a4068; --garis: #6c73c9;
     --s0: #223a6b; --s1: #56430c; --s2: #1f4a2b; --s3: #5c2533; --s4: #3d2f6b; --s5: #353a4d;
@@ -178,7 +181,7 @@ textarea { font-family: var(--mono); font-size: 0.85rem; }
 @page { size: A4 portrait; margin: 10mm; }
 @page lebar { size: A4 landscape; margin: 10mm; }
 @media print {
-  :root, :root[data-theme="gelap"], :root:not([data-theme="terang"]) { --bg: #ffffff; --surface: #ffffff; --ink: #000000; --muted: #333333; --line: #888888; --garis: #000000; }
+  :root, :root[data-theme="gelap"], :root:not([data-theme="terang"]) { color-scheme: light; --bg: #ffffff; --surface: #ffffff; --ink: #000000; --muted: #333333; --line: #888888; --garis: #000000; }
   body { background: #ffffff; padding: 0; display: block; }
   body > :not(.cetak) { display: none !important; }
   .cetak { display: block; color: #000000; font-size: 10.5pt; }
@@ -187,7 +190,7 @@ textarea { font-family: var(--mono); font-size: 0.85rem; }
   .p-jadwal th, .p-jadwal td, .garis th, .garis td { border: 1px solid #555555; padding: 4px; text-align: center; font-size: 9.5pt; }
   .p-jadwal tbody th { text-align: left; }
   .p-jadwal tr, .garis tr { break-inside: avoid; }
-  .p-daftar th, .p-daftar td { text-align: left; }
+  .p-daftar th, .p-daftar td { text-align: left; padding: 4px 8px; }
   .p-daftar .angka { text-align: right; }
   .ttd-sel { height: 32px; width: 35%; }
   .cetak .tablewrap { overflow: visible; }

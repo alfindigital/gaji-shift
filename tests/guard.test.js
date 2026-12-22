@@ -89,3 +89,10 @@ test('warna teks cukup kontras (AA) di tema terang dan gelap', () => {
     for (const [a, b] of pasangan) assert.ok(rasio(t[a], t[b]) >= 4.5, `${a} di ${b}: ${rasio(t[a], t[b]).toFixed(2)}`);
   }
 });
+
+test('kontrol bawaan browser ikut tema yang dipilih (color-scheme terikat)', () => {
+  const css = readFileSync(new URL('../css/style.css', import.meta.url), 'utf8');
+  assert.match(css, /:root \{\s*color-scheme: light;/);
+  assert.match(css, /:root\[data-theme="gelap"\] \{\s*color-scheme: dark;/);
+  assert.match(css, /:root:not\(\[data-theme="terang"\]\) \{\s*color-scheme: dark;/);
+});
